@@ -11,6 +11,8 @@
     "deploy": "vite build && npx wrangler deploy"
   },
   "dependencies": {
+    "ag-psd": "^34.2.6",
+    "pdfjs-dist": "^6.5.438",
     "three": "^0.169.0"
   },
   "devDependencies": {

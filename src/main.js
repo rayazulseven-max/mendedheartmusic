@@ -11,8 +11,8 @@ import {
   drawTransformedImage,
   drawAlignmentGuides,
   loadImageFromUrl,
-  readFileAsDataUrl,
 } from './cropper.js';
+import { ACCEPTED_FILES, decodeUploadedFile } from './fileDecoder.js';
 
 const CONFIG_LABELS = {
   'jewel-2': '2-Panel CD Jewel Case',
@@ -132,8 +132,7 @@ function getEffectiveSource(slotKey, origImg) {
 }
 
 async function applyUploadedFileToSlot(slotKey, file) {
-  const rawUrl = await readFileAsDataUrl(file);
-  const origImg = await loadImageFromUrl(rawUrl);
+  const origImg = await decodeUploadedFile(file, (msg) => showToast(msg));
   state.rawOriginal[slotKey] = origImg;
   const effSrc = getEffectiveSource(slotKey, origImg);
   state.rawSources[slotKey] = effSrc;
@@ -149,74 +148,51 @@ async function applyUploadedFileToSlot(slotKey, file) {
   studio.setTexture(slotKey, croppedUrl);
 }
 
-// --- Smart Horizontal Spread Slicer (trims 5/8" outer border first if autoTrimBorder is ON) ---
-function sliceSpreadFile(file, panelCount, cfgKey, maxPanelDim = 1100) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS[cfgKey] : null;
-        const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
-        const pw = src.width / panelCount;
-        const ph = src.height;
-        const outW = Math.min(maxPanelDim, Math.round(pw));
-        const outH = Math.round((outW / pw) * ph);
-        const results = [];
-        for (let i = 0; i < panelCount; i++) {
-          const c = document.createElement('canvas');
-          c.width = outW;
-          c.height = outH;
-          const ctx = c.getContext('2d');
-          ctx.drawImage(src, i * pw, 0, pw, ph, 0, 0, outW, outH);
-          results.push(c.toDataURL('image/jpeg', 0.9));
-        }
-        resolve(results);
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+// --- Smart Horizontal Spread Slicer (supports PNG/JPG/WebP/PSD/PDF + 5/8" auto-trim) ---
+async function sliceSpreadFile(file, panelCount, cfgKey, maxPanelDim = 1100) {
+  const img = await decodeUploadedFile(file, (msg) => showToast(msg));
+  const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS[cfgKey] : null;
+  const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
+  const pw = src.width / panelCount;
+  const ph = src.height;
+  const outW = Math.min(maxPanelDim, Math.round(pw));
+  const outH = Math.round((outW / pw) * ph);
+  const results = [];
+  for (let i = 0; i < panelCount; i++) {
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(src, i * pw, 0, pw, ph, 0, 0, outW, outH);
+    results.push(c.toDataURL('image/jpeg', 0.9));
+  }
+  return results;
 }
 
-// --- Full Outside Tray Card Auto-Slicer (trims 5/8" border + splits Left Spine, Back, Right Spine!) ---
-function sliceFullTrayFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS.trayFull : null;
-        const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
-        // Exact tray proportions after 5/8" trim: Left Spine (150/3527), Main Back (3227/3527), Right Spine (150/3527)
-        const spFrac = 150 / 3527;
-        const spW = Math.round(src.width * spFrac);
-        const mainW = src.width - spW * 2;
-        const h = src.height;
+// --- Full Outside Tray Card Auto-Slicer (supports PNG/JPG/WebP/PSD/PDF + 5/8" auto-trim) ---
+async function sliceFullTrayFile(file) {
+  const img = await decodeUploadedFile(file, (msg) => showToast(msg));
+  const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS.trayFull : null;
+  const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
+  const spFrac = 150 / 3527;
+  const spW = Math.round(src.width * spFrac);
+  const mainW = src.width - spW * 2;
+  const h = src.height;
 
-        const cropRect = (x, w, maxW) => {
-          const outW = Math.min(maxW, w);
-          const outH = Math.round((outW / w) * h);
-          const c = document.createElement('canvas');
-          c.width = outW;
-          c.height = outH;
-          c.getContext('2d').drawImage(src, x, 0, w, h, 0, 0, outW, outH);
-          return c.toDataURL('image/jpeg', 0.92);
-        };
-        resolve({
-          spineLeft: cropRect(0, spW, 180),
-          trayBack: cropRect(spW, mainW, 1200),
-          spineRight: cropRect(spW + mainW, spW, 180),
-        });
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+  const cropRect = (x, w, maxW) => {
+    const outW = Math.min(maxW, w);
+    const outH = Math.round((outW / w) * h);
+    const c = document.createElement('canvas');
+    c.width = outW;
+    c.height = outH;
+    c.getContext('2d').drawImage(src, x, 0, w, h, 0, 0, outW, outH);
+    return c.toDataURL('image/jpeg', 0.92);
+  };
+  return {
+    spineLeft: cropRect(0, spW, 180),
+    trayBack: cropRect(spW, mainW, 1200),
+    spineRight: cropRect(spW + mainW, spW, 180),
+  };
 }
 
 // --- Render Dynamic Upload Slots ---
@@ -273,7 +249,7 @@ function renderUploadSlots() {
           <div class="slot-name">${title}</div>
           <div class="slot-hint">${hint}</div>
         </div>
-        <input type="file" accept="image/*" />
+        <input type="file" accept="${ACCEPTED_FILES}" />
       `;
       const input = slot.querySelector('input');
       slot.onclick = () => input.click();
@@ -319,7 +295,7 @@ function renderUploadSlots() {
         <div class="slot-name">Auto-Split Full Outside Tray Card</div>
         <div class="slot-hint">Trims 5/8&quot; + splits Left Spine, Back &amp; Right Spine</div>
       </div>
-      <input type="file" accept="image/*" />
+      <input type="file" accept="${ACCEPTED_FILES}" />
     `;
     const input = traySlot.querySelector('input');
     traySlot.onclick = () => input.click();
@@ -362,7 +338,7 @@ function renderUploadSlots() {
         <div class="slot-hint">${uploadedName ? `Loaded: ${uploadedName}` : s.hint}</div>
       </div>
       ${uploadedName ? '<button class="slot-adjust" title="Adjust crop, zoom & alignment">Adjust</button><button class="slot-reset" title="Reset to default">&times;</button>' : ''}
-      <input type="file" accept="image/*" />
+      <input type="file" accept="${ACCEPTED_FILES}" />
     `;
     const input = slot.querySelector('input');
     const resetBtn = slot.querySelector('.slot-reset');
