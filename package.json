@@ -1,0 +1,18 @@
+{
+  "name": "mendedheartmusic-3d-proof-studio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interactive 3D CD Jewel Case & USB Media Case Client Proof Studio for Mended Heart Music / 221 Street",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

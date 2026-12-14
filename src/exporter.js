@@ -1,0 +1,367 @@
+/**
+ * Exports a 100% self-contained, single-file interactive 3D Client Proof (.html)
+ * that Kenny (WayDownLow / Mended Heart Music / 221 Street) can email, send on Discord,
+ * or upload directly to mendedheartmusic.com/proofs/ for client approval.
+ */
+
+export function generateClientProofHtml(state) {
+  const safeTitle = (state.projectTitle || 'Untitled Project').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const safeArtist = (state.artistName || 'Client Proof').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const safeBrand = (state.brand || 'MENDED HEART MUSIC').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const payload = JSON.stringify({
+    config: state.config,
+    trayColor: state.trayColor,
+    caseFinish: state.caseFinish,
+    usbFinish: state.usbFinish,
+    backdrop: state.backdrop,
+    textures: state.textures,
+  });
+
+  const bgMap = {
+    dark: 'radial-gradient(circle at 50% 40%, #1b2230 0%, #0d1016 58%, #07080b 100%)',
+    warm: 'radial-gradient(circle at 50% 40%, #26201c 0%, #141110 60%, #0a0908 100%)',
+    light: 'radial-gradient(circle at 50% 40%, #f1f4f9 0%, #d9e0ea 65%, #c5cedb 100%)',
+  };
+  const bgCss = bgMap[state.backdrop] || bgMap.dark;
+  const isLight = state.backdrop === 'light';
+  const isUsb = state.config === 'usb-case';
+  const configLabel = {
+    'jewel-2': '2-Panel CD Jewel Case',
+    'jewel-4': '4-Panel CD Jewel Case',
+    'jewel-6': '6-Panel Roll-Fold CD Jewel Case',
+    'usb-case': 'USB Presentation Case',
+  }[state.config] || '3D Packaging Proof';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${safeTitle} — ${safeArtist} | 3D Client Proof (${safeBrand})</title>
+<style>
+  :root {
+    --panel: ${isLight ? 'rgba(255,255,255,0.86)' : 'rgba(18,21,28,0.84)'};
+    --border: ${isLight ? 'rgba(15,23,42,0.14)' : 'rgba(230,211,163,0.24)'};
+    --text: ${isLight ? '#141821' : '#eef1f6'};
+    --accent: ${isLight ? '#1e293b' : '#E6D3A3'};
+    --muted: ${isLight ? '#526075' : '#9aa3b2'};
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: ${bgCss};
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); user-select: none;
+  }
+  #stage { position: fixed; inset: 0; }
+  header { position: fixed; top: 18px; left: 22px; z-index: 10; pointer-events: none; }
+  header .brand { font-size: 10.5px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  header h1 { font-size: 19px; letter-spacing: 0.1em; color: var(--accent); margin-top: 3px; text-transform: uppercase; }
+  header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .hint {
+    position: fixed; top: 18px; right: 22px; z-index: 10;
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; font-size: 11.5px; color: var(--muted); pointer-events: none;
+  }
+  .hud {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 14px; max-width: 94vw; box-shadow: 0 18px 45px rgba(0,0,0,0.4);
+  }
+  button {
+    background: ${isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)'};
+    color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 0.16s;
+  }
+  button:hover { border-color: var(--accent); background: rgba(230,211,163,0.18); }
+  button.active { background: var(--accent); color: ${isLight ? '#fff' : '#121418'}; border-color: var(--accent); }
+  .divider { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  .slider-wrap { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); padding: 0 4px; }
+  input[type="range"] { accent-color: var(--accent); width: 110px; cursor: pointer; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <div class="brand">${safeBrand} &bull; CLIENT PROOF</div>
+  <h1>${safeTitle}</h1>
+  <p>${safeArtist} &bull; ${configLabel}</p>
+</header>
+<div class="hint">Drag to rotate &bull; Scroll to zoom &bull; Right-drag to pan</div>
+<div class="hud">
+  ${isUsb ? '' : '<button id="btn-case" class="active">Jewel Case</button><button id="btn-booklet">Insert / Booklet</button><div class="divider"></div>'}
+  <div id="case-ctrls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <button id="btn-front">Front</button>
+    <button id="btn-back">Back</button>
+    <button id="btn-spine-l">Left Spine</button>
+    ${isUsb ? '' : '<button id="btn-spine-r">Right Spine</button>'}
+    <div class="divider"></div>
+    <button id="btn-lid">Open Lid</button>
+    <button id="btn-lift">${isUsb ? 'Lift USB' : 'Lift CD'}</button>
+    <button id="btn-spin">${isUsb ? 'Spin USB' : 'Spin CD'}</button>
+  </div>
+  ${isUsb ? '' : `
+  <div id="bk-ctrls" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <button id="btn-bk-out">Outside</button>
+    <button id="btn-bk-in">Inside</button>
+    <div class="slider-wrap"><span>Fold</span><input id="fold-slider" type="range" min="0" max="100" value="0" /><span id="fold-pct">Flat</span></div>
+  </div>`}
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const DATA = ${payload};
+const stage = document.getElementById('stage');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 220);
+camera.position.set(0, 1.5, 25);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+stage.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 9;
+controls.maxDistance = 60;
+
+scene.add(new THREE.AmbientLight(0xdce4f5, 0.72));
+const key = new THREE.DirectionalLight(0xfff6e8, 1.85); key.position.set(14, 18, 22); scene.add(key);
+const fill = new THREE.DirectionalLight(0x90b4e8, 0.95); fill.position.set(-18, 8, 12); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe1b0, 1.15); rim.position.set(4, 10, -20); scene.add(rim);
+
+const loader = new THREE.TextureLoader();
+const loadTex = (u) => { const t = loader.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+const paper = (u) => new THREE.MeshStandardMaterial({ map: loadTex(u), roughness: 0.58, metalness: 0.02 });
+
+const finishCfg = {
+  crystal: { color: 0xffffff, opacity: 0.20, rough: 0.08 },
+  smoked: { color: 0x4a5568, opacity: 0.34, rough: 0.10 },
+  frosted: { color: 0xe8eef6, opacity: 0.32, rough: 0.36 },
+}[DATA.caseFinish] || { color: 0xffffff, opacity: 0.20, rough: 0.08 };
+
+const acrylicMat = new THREE.MeshPhysicalMaterial({ color: finishCfg.color, transparent: true, opacity: finishCfg.opacity, roughness: finishCfg.rough, clearcoat: 1.0, depthWrite: false });
+const acrylicEdge = new THREE.MeshPhysicalMaterial({ color: 0xd8e2ee, transparent: true, opacity: 0.48, roughness: 0.14, clearcoat: 1.0 });
+
+const trayMat = DATA.trayColor === 'clear'
+  ? new THREE.MeshPhysicalMaterial({ color: 0xd8e2ee, transparent: true, opacity: 0.34, roughness: 0.18, clearcoat: 0.85 })
+  : new THREE.MeshPhysicalMaterial({ color: DATA.trayColor === 'white' ? 0xeef0f4 : 0x16181d, roughness: 0.42 });
+
+const isUsb = DATA.config === 'usb-case';
+let lidOpen = false, lifted = false, spinning = false, foldAmt = 0, curLid = 0, curLift = 0;
+let camT = null, ctrlT = null;
+const flyTo = (p, l=[0,0,0]) => { camT = new THREE.Vector3(...p); ctrlT = new THREE.Vector3(...l); };
+controls.addEventListener('start', () => { camT = null; ctrlT = null; });
+
+const jewelGroup = new THREE.Group();
+const usbGroup = new THREE.Group();
+const bookletRoot = new THREE.Group();
+scene.add(jewelGroup, usbGroup, bookletRoot);
+
+let jewelLidPivot = new THREE.Group(), usbLidPivot = new THREE.Group();
+let discGroup = new THREE.Group(), usbDriveGroup = new THREE.Group();
+let b2, b4RightPivot, b6LeftPivot, b6RightPivot;
+const HUB_X = 0.48;
+
+if (!isUsb) {
+  const CW = 14.2, CH = 12.5, CD = 1.0, TW = 13.66, TH = 11.75;
+  const backArt = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), paper(DATA.textures.trayBack));
+  backArt.position.z = -CD/2 + 0.06; backArt.rotation.y = Math.PI; jewelGroup.add(backArt);
+
+  if (DATA.trayColor === 'clear') {
+    const inArt = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), paper(DATA.textures.trayInside));
+    inArt.position.z = -CD/2 + 0.09; jewelGroup.add(inArt);
+  } else {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(TW+0.1, TH+0.1, 0.14), trayMat);
+    bed.position.z = -CD/2 + 0.16; jewelGroup.add(bed);
+  }
+
+  const spL = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineLeft));
+  spL.position.set(-CW/2+0.06, 0, -0.05); spL.rotation.y = -Math.PI/2; jewelGroup.add(spL);
+  const spR = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineRight));
+  spR.position.set(CW/2-0.06, 0, -0.05); spR.rotation.y = Math.PI/2; jewelGroup.add(spR);
+
+  const bp = new THREE.Mesh(new THREE.BoxGeometry(CW, CH, 0.07), acrylicMat); bp.position.z = -CD/2; jewelGroup.add(bp);
+  for (const [w,h,d,x,y] of [[CW,0.14,CD,0,CH/2-0.07],[CW,0.14,CD,0,-CH/2+0.07],[0.1,CH,CD,-CW/2+0.05,0],[0.1,CH,CD,CW/2-0.05,0]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), acrylicEdge); m.position.set(x,y,0); jewelGroup.add(m);
+  }
+  const hg = new THREE.Group(); hg.position.set(-CW/2+0.69, 0, 0.08);
+  hg.add(new THREE.Mesh(new THREE.BoxGeometry(1.22, CH-0.2, 0.72), trayMat));
+  const rg = new THREE.BoxGeometry(1.12, 0.045, 0.05);
+  for (let y = -CH/2+0.45; y <= CH/2-0.45; y += 0.24) { const r = new THREE.Mesh(rg, trayMat); r.position.set(0, y, 0.37); hg.add(r); }
+  jewelGroup.add(hg);
+
+  const hubG = new THREE.Group(); hubG.position.set(HUB_X, 0, -CD/2+0.26);
+  hubG.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 12, 32), trayMat));
+  jewelGroup.add(hubG);
+
+  // Disc with circular alpha hole
+  discGroup.position.set(HUB_X, 0, -CD/2+0.34);
+  const discMat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.05, roughness: 0.32, metalness: 0.12 });
+  const dImg = new Image(); dImg.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const ctx = c.getContext('2d');
+    const s = Math.min(dImg.width, dImg.height);
+    ctx.beginPath(); ctx.arc(512,512,510,0,Math.PI*2); ctx.clip();
+    ctx.drawImage(dImg, (dImg.width-s)/2, (dImg.height-s)/2, s, s, 0, 0, 1024, 1024);
+    ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(512,512,512*(15/120),0,Math.PI*2); ctx.fill();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; discMat.map = tx; discMat.needsUpdate = true;
+  }; dImg.src = DATA.textures.discFace;
+  const df = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), discMat); df.position.z = 0.025; discGroup.add(df);
+  const db = new THREE.Mesh(new THREE.RingGeometry(0.75, 5.98, 64), new THREE.MeshPhysicalMaterial({ color: 0xd0d8e8, metalness: 0.92, roughness: 0.14, iridescence: 1.0, clearcoat: 1.0 }));
+  db.rotation.y = Math.PI; db.position.z = -0.025; discGroup.add(db);
+  jewelGroup.add(discGroup);
+
+  jewelLidPivot.position.set(-CW/2+1.22, 0, CD/2-0.06);
+  const LW = CW - 1.22;
+  const fM = new THREE.Mesh(new THREE.PlaneGeometry(12.05, 12), paper(DATA.textures.front)); fM.position.set(LW/2+0.12, 0, -0.04); jewelLidPivot.add(fM);
+  const iM = new THREE.Mesh(new THREE.PlaneGeometry(12.05, 12), paper(DATA.textures.insideFront)); iM.position.set(LW/2+0.12, 0, -0.07); iM.rotation.y = Math.PI; jewelLidPivot.add(iM);
+  const fa = new THREE.Mesh(new THREE.BoxGeometry(LW, CH, 0.07), acrylicMat); fa.position.set(LW/2, 0, 0.02); jewelLidPivot.add(fa);
+  jewelGroup.add(jewelLidPivot);
+
+  // Booklet
+  bookletRoot.visible = false;
+  const leaf = (fU, bU, w=12) => {
+    const g = new THREE.Group();
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), paper(fU)); a.position.z = 0.018;
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), paper(bU)); b.position.z = -0.018; b.rotation.y = Math.PI;
+    g.add(a, b); return g;
+  };
+  if (DATA.config === 'jewel-2') {
+    b2 = leaf(DATA.textures.front, DATA.textures.insideFront); bookletRoot.add(b2);
+  } else if (DATA.config === 'jewel-4') {
+    const l = leaf(DATA.textures.bookletBack, DATA.textures.insideBack); l.position.x = -6;
+    b4RightPivot = new THREE.Group();
+    const r = leaf(DATA.textures.front, DATA.textures.insideFront); r.position.x = 6; b4RightPivot.add(r);
+    bookletRoot.add(l, b4RightPivot);
+  } else {
+    const c = leaf(DATA.textures.bookletBack, DATA.textures.insideBack);
+    b6LeftPivot = new THREE.Group(); b6LeftPivot.position.x = -6;
+    const l = leaf(DATA.textures.rollFlapOut, DATA.textures.rollFlapIn, 11.86); l.position.x = -5.93; b6LeftPivot.add(l);
+    b6RightPivot = new THREE.Group(); b6RightPivot.position.x = 6;
+    const r = leaf(DATA.textures.front, DATA.textures.insideFront); r.position.x = 6; b6RightPivot.add(r);
+    bookletRoot.add(c, b6LeftPivot, b6RightPivot);
+  }
+} else {
+  const W = 13.6, H = 12.6, D = 1.5;
+  const shell = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.55 });
+  const foam = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.92 });
+  const uColors = { 'matte-black': 0x1c1f24, silver: 0xcfd6e0, gold: 0xd4ad62, navy: 0x1a2a42 };
+  const uBody = new THREE.MeshStandardMaterial({ color: uColors[DATA.usbFinish] || 0x1c1f24, roughness: 0.35, metalness: 0.55 });
+  const uMetal = new THREE.MeshStandardMaterial({ color: 0xd8dde6, roughness: 0.22, metalness: 0.92 });
+
+  const bs = new THREE.Mesh(new THREE.BoxGeometry(W, H, D*0.55), shell); bs.position.z = -D*0.22; usbGroup.add(bs);
+  const ba = new THREE.Mesh(new THREE.PlaneGeometry(W-0.25, H-0.25), paper(DATA.textures.trayBack)); ba.position.z = -D*0.505; ba.rotation.y = Math.PI; usbGroup.add(ba);
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(D-0.15, H-0.25), paper(DATA.textures.spineLeft)); sp.position.x = -W/2-0.02; sp.rotation.y = -Math.PI/2; usbGroup.add(sp);
+  for (const [w,h,x,y] of [[W-0.5,4.4,0,3.85],[W-0.5,4.4,0,-3.85],[3.4,3.4,-4.85,0],[3.4,3.4,4.85,0]]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.42), foam); f.position.set(x,y,0.18); usbGroup.add(f);
+  }
+  usbDriveGroup.position.set(0, 0, 0.34);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.95, 0.46), uBody); body.position.x = -0.65; usbDriveGroup.add(body);
+  const ul1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.65), paper(DATA.textures.usbFace)); ul1.position.set(-0.65, 0, 0.24); usbDriveGroup.add(ul1);
+  const ul2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.65), paper(DATA.textures.usbFace)); ul2.position.set(-0.65, 0, -0.24); ul2.rotation.y = Math.PI; usbDriveGroup.add(ul2);
+  const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.05, 0.54), uMetal); col.position.x = 1.62; usbDriveGroup.add(col);
+  const plug = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.24, 0.34), uMetal); plug.position.x = 2.42; usbDriveGroup.add(plug);
+  usbGroup.add(usbDriveGroup);
+
+  usbLidPivot.position.set(-W/2, 0, D*0.45);
+  const ls = new THREE.Mesh(new THREE.BoxGeometry(W, H, D*0.28), shell); ls.position.x = W/2; usbLidPivot.add(ls);
+  const fa = new THREE.Mesh(new THREE.PlaneGeometry(W-0.25, H-0.25), paper(DATA.textures.front)); fa.position.set(W/2, 0, D*0.145); usbLidPivot.add(fa);
+  const ia = new THREE.Mesh(new THREE.PlaneGeometry(W-0.8, H-0.8), paper(DATA.textures.insideFront)); ia.position.set(W/2, 0, -D*0.15); ia.rotation.y = Math.PI; usbLidPivot.add(ia);
+  usbGroup.add(usbLidPivot);
+}
+
+// UI wiring
+document.getElementById('btn-front').onclick = () => flyTo([0, 1, 24]);
+document.getElementById('btn-back').onclick = () => flyTo([0, 1, -24]);
+document.getElementById('btn-spine-l').onclick = () => flyTo([-22, 0.8, 7]);
+const spRBtn = document.getElementById('btn-spine-r');
+if (spRBtn) spRBtn.onclick = () => flyTo([22, 0.8, 7]);
+const btnLid = document.getElementById('btn-lid');
+const btnLift = document.getElementById('btn-lift');
+const btnSpin = document.getElementById('btn-spin');
+btnLid.onclick = () => { lidOpen = !lidOpen; btnLid.classList.toggle('active', lidOpen); btnLid.textContent = lidOpen ? 'Close Lid' : 'Open Lid'; if (!lidOpen) { lifted = false; btnLift.classList.remove('active'); } if (lidOpen) flyTo([-2, 3.5, 29], [-1.5,0,0]); };
+btnLift.onclick = () => { if (!lidOpen) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = 'Close Lid'; } lifted = !lifted; btnLift.classList.toggle('active', lifted); if (lifted) flyTo([5.5, 3.5, 28], [1.5,0,2.5]); };
+btnSpin.onclick = () => { spinning = !spinning; btnSpin.classList.toggle('active', spinning); };
+
+const btnCase = document.getElementById('btn-case');
+const btnBk = document.getElementById('btn-booklet');
+if (btnCase && btnBk) {
+  const cCtrls = document.getElementById('case-ctrls');
+  const bCtrls = document.getElementById('bk-ctrls');
+  btnCase.onclick = () => { jewelGroup.visible = true; bookletRoot.visible = false; btnCase.classList.add('active'); btnBk.classList.remove('active'); cCtrls.classList.remove('hidden'); bCtrls.classList.add('hidden'); flyTo([0,1.5,25]); };
+  btnBk.onclick = () => { jewelGroup.visible = false; bookletRoot.visible = true; btnBk.classList.add('active'); btnCase.classList.remove('active'); cCtrls.classList.add('hidden'); bCtrls.classList.remove('hidden'); flyTo([0,1.5, DATA.config==='jewel-6'?42:32]); };
+  document.getElementById('btn-bk-out').onclick = () => flyTo([0,1.5, DATA.config==='jewel-6'?42:32]);
+  document.getElementById('btn-bk-in').onclick = () => flyTo([0,1.5, DATA.config==='jewel-6'?-42:-32]);
+  document.getElementById('fold-slider').oninput = (e) => { const v = +e.target.value; foldAmt = v/100; document.getElementById('fold-pct').textContent = v===0?'Flat':(v===100?'Folded':v+'%'); };
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  curLid += ((lidOpen ? -Math.PI*0.66 : 0) - curLid) * 0.09;
+  jewelLidPivot.rotation.y = curLid; usbLidPivot.rotation.y = curLid;
+  curLift += ((lifted ? 1 : 0) - curLift) * 0.08;
+  if (!isUsb) {
+    discGroup.position.set(HUB_X + curLift*4.8, curLift*1.4, -0.16 + curLift*6.8);
+    discGroup.rotation.y = curLift * -0.35; discGroup.rotation.x = curLift * -0.10;
+    if (spinning) discGroup.rotation.z -= 0.015;
+    if (b2) b2.rotation.y = foldAmt * Math.PI;
+    if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*(Math.PI-0.04); b4RightPivot.position.z = -foldAmt*0.06; }
+    if (b6LeftPivot && b6RightPivot) {
+      const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
+      b6LeftPivot.rotation.y = -f1*(Math.PI-0.06); b6RightPivot.rotation.y = f3*(Math.PI-0.03);
+      b6LeftPivot.position.z = -f1*0.05; b6RightPivot.position.z = -f3*0.12;
+    }
+  } else {
+    usbDriveGroup.position.set(curLift*2.2, curLift*0.8, 0.34 + curLift*6.2);
+    if (spinning) { usbDriveGroup.rotation.y += 0.016; usbDriveGroup.rotation.x = 0.22; }
+    else { usbDriveGroup.rotation.y += (curLift*0.35 - usbDriveGroup.rotation.y)*0.08; usbDriveGroup.rotation.x += (curLift*-0.18 - usbDriveGroup.rotation.x)*0.08; }
+  }
+  if (camT && ctrlT) { camera.position.lerp(camT, 0.08); controls.target.lerp(ctrlT, 0.08); if (camera.position.distanceTo(camT) < 0.08) { camT = ctrlT = null; } }
+  controls.update(); renderer.render(scene, camera);
+}
+animate();
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+</script>
+</body>
+</html>`;
+}
+
+export function downloadTextFile(filename, text, mime = 'text/html') {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function downloadDataUrl(filename, dataUrl) {
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}

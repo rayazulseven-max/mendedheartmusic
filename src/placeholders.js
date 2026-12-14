@@ -1,0 +1,239 @@
+/**
+ * Procedural studio placeholder textures so every configuration
+ * (2-panel, 4-panel, 6-panel Jewel Case & USB Case) looks sharp out of the box
+ * before the user uploads custom client artwork.
+ */
+
+export function makePanelPlaceholder({
+  label = 'PANEL',
+  subtitle = 'Upload Artwork',
+  bg1 = '#171c26',
+  bg2 = '#0f131a',
+  accent = '#E6D3A3',
+  width = 800,
+  height = 800,
+  brand = 'MENDED HEART MUSIC',
+  isSpine = false,
+  spineDir = 'ccw', // 'ccw' | 'cw'
+  isDisc = false,
+  isUsb = false,
+}) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+
+  // Background gradient
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, bg1);
+  grad.addColorStop(1, bg2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  if (isDisc) {
+    // Subtle concentric vinyl/CD rings
+    const cx = width / 2;
+    const cy = height / 2;
+    const rMax = Math.min(width, height) * 0.48;
+    ctx.strokeStyle = 'rgba(230,211,163,0.18)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rMax, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(230,211,163,0.10)';
+    ctx.lineWidth = 1.5;
+    for (let r = rMax * 0.34; r < rMax * 0.92; r += 36) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Center hub ring
+    ctx.fillStyle = '#0a0c10';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rMax * 0.21, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'center';
+    ctx.font = '700 44px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label, cx, cy - rMax * 0.48);
+    ctx.fillStyle = 'rgba(230,211,163,0.68)';
+    ctx.font = '500 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(subtitle, cx, cy + rMax * 0.56);
+    ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.38)';
+    ctx.fillText(brand, cx, cy + rMax * 0.68);
+    return c.toDataURL('image/png');
+  }
+
+  if (isUsb) {
+    ctx.strokeStyle = 'rgba(230,211,163,0.28)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 18, width - 36, height - 36);
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 42px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label, width / 2, height * 0.44);
+    ctx.fillStyle = 'rgba(230,211,163,0.65)';
+    ctx.font = '500 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(subtitle, width / 2, height * 0.62);
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+
+  if (isSpine) {
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(spineDir === 'ccw' ? -Math.PI / 2 : Math.PI / 2);
+    ctx.fillStyle = accent;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 32px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+
+  // Subtle decorative architectural frame
+  ctx.strokeStyle = 'rgba(230,211,163,0.18)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(42, 42, width - 84, height - 84);
+
+  // Subtle corner ticks
+  const m = 28;
+  ctx.strokeStyle = 'rgba(230,211,163,0.38)';
+  ctx.lineWidth = 2;
+  for (const [x, y, dx, dy] of [
+    [m, m, 24, 24],
+    [width - m, m, -24, 24],
+    [m, height - m, 24, -24],
+    [width - m, height - m, -24, -24],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + dy);
+    ctx.stroke();
+  }
+
+  // Label & subtitle
+  ctx.fillStyle = accent;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 54px system-ui, -apple-system, sans-serif';
+  ctx.fillText(label, width / 2, height * 0.45);
+
+  ctx.fillStyle = 'rgba(230,211,163,0.72)';
+  ctx.font = '500 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText(subtitle, width / 2, height * 0.54);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+  ctx.fillText(brand, width / 2, height - 84);
+
+  return c.toDataURL('image/jpeg', 0.88);
+}
+
+export function buildDefaultTextures(brand = 'MENDED HEART MUSIC') {
+  return {
+    front: makePanelPlaceholder({
+      label: 'FRONT COVER',
+      subtitle: 'Drop cover artwork here',
+      bg1: '#1d2738',
+      bg2: '#0f141e',
+      brand,
+    }),
+    insideFront: makePanelPlaceholder({
+      label: 'INSIDE FRONT',
+      subtitle: 'Panel I1 / Back of Cover',
+      bg1: '#1b1d24',
+      bg2: '#111318',
+      brand,
+    }),
+    bookletBack: makePanelPlaceholder({
+      label: 'BOOKLET BACK',
+      subtitle: 'Outside Back of Insert',
+      bg1: '#1e1b18',
+      bg2: '#12100e',
+      brand,
+    }),
+    insideBack: makePanelPlaceholder({
+      label: 'INSIDE RIGHT',
+      subtitle: 'Panel I2 / Lyrics & Credits',
+      bg1: '#1a1e24',
+      bg2: '#101318',
+      brand,
+    }),
+    rollFlapOut: makePanelPlaceholder({
+      label: 'ROLL-IN FLAP (F1)',
+      subtitle: '6-Panel Outside Left',
+      bg1: '#191817',
+      bg2: '#100f0e',
+      brand,
+    }),
+    rollFlapIn: makePanelPlaceholder({
+      label: 'ROLL-IN FLAP (I3)',
+      subtitle: '6-Panel Inside Right',
+      bg1: '#191817',
+      bg2: '#100f0e',
+      brand,
+    }),
+    trayBack: makePanelPlaceholder({
+      label: 'BACK TRAY CARD',
+      subtitle: 'Tracklist & Barcode',
+      bg1: '#18202c',
+      bg2: '#0f131a',
+      width: 960,
+      height: 820,
+      brand,
+    }),
+    trayInside: makePanelPlaceholder({
+      label: 'UNDER-TRAY ART',
+      subtitle: 'Visible through Clear Tray',
+      bg1: '#1b222c',
+      bg2: '#10141b',
+      width: 960,
+      height: 820,
+      brand,
+    }),
+    spineLeft: makePanelPlaceholder({
+      label: 'ARTIST  —  ALBUM TITLE',
+      bg1: '#12161e',
+      bg2: '#0d1016',
+      width: 120,
+      height: 960,
+      isSpine: true,
+      spineDir: 'ccw',
+    }),
+    spineRight: makePanelPlaceholder({
+      label: 'ARTIST  —  ALBUM TITLE',
+      bg1: '#12161e',
+      bg2: '#0d1016',
+      width: 120,
+      height: 960,
+      isSpine: true,
+      spineDir: 'cw',
+    }),
+    discFace: makePanelPlaceholder({
+      label: 'DISC FACE',
+      subtitle: '120mm CD Print Area',
+      bg1: '#1c2432',
+      bg2: '#0f141c',
+      width: 900,
+      height: 900,
+      isDisc: true,
+      brand,
+    }),
+    usbFace: makePanelPlaceholder({
+      label: 'USB DRIVE',
+      subtitle: 'Custom Imprint',
+      bg1: '#1c2432',
+      bg2: '#111620',
+      width: 640,
+      height: 300,
+      isUsb: true,
+    }),
+  };
+}

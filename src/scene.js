@@ -1,0 +1,816 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/**
+ * Interactive 3D Packaging Proof Engine
+ * Supports:
+ *  - 'jewel-2' : 2-Panel Jewel Case (single double-sided insert card)
+ *  - 'jewel-4' : 4-Panel Jewel Case (bifold booklet)
+ *  - 'jewel-6' : 6-Panel Jewel Case (3-panel roll-fold booklet)
+ *  - 'usb-case': USB Presentation Case (wraparound sleeve + EVA foam tray + 3D USB flash drive)
+ */
+export class ProofStudioScene {
+  constructor(container) {
+    this.container = container;
+    this.scene = new THREE.Scene();
+
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    this.camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 220);
+    this.camera.position.set(0, 1.5, 25);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true, // enables instant PNG snapshot export
+    });
+    this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(this.renderer.domElement);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.07;
+    this.controls.minDistance = 9;
+    this.controls.maxDistance = 60;
+
+    // Animation & interaction state
+    this.config = 'jewel-4';
+    this.viewMode = 'case'; // 'case' | 'booklet'
+    this.lidOpen = false;
+    this.mediaLifted = false;
+    this.mediaSpinning = false;
+    this.foldAmount = 0; // 0 = flat unfolded, 1 = folded closed
+    this.trayColor = 'clear'; // 'clear' | 'black' | 'white'
+    this.caseFinish = 'crystal'; // 'crystal' | 'smoked' | 'frosted'
+    this.usbFinish = 'matte-black'; // 'matte-black' | 'silver' | 'gold' | 'navy'
+
+    this._curLid = 0;
+    this._curLift = 0;
+    this._camTarget = null;
+    this._ctrlTarget = null;
+    this.controls.addEventListener('start', () => {
+      this._camTarget = null;
+      this._ctrlTarget = null;
+    });
+
+    this.loader = new THREE.TextureLoader();
+    this.textures = {};
+    this.materials = {};
+
+    this._setupLights();
+    this._initMaterials();
+    this._buildJewelCase();
+    this._buildUsbCase();
+    this._buildBooklet();
+
+    this.setConfig(this.config);
+
+    this._onResize = () => this.resize();
+    window.addEventListener('resize', this._onResize);
+    this._animate();
+  }
+
+  _setupLights() {
+    this.ambient = new THREE.AmbientLight(0xdce4f5, 0.72);
+    this.scene.add(this.ambient);
+
+    const key = new THREE.DirectionalLight(0xfff6e8, 1.85);
+    key.position.set(14, 18, 22);
+    key.castShadow = true;
+    this.scene.add(key);
+
+    const fill = new THREE.DirectionalLight(0x90b4e8, 0.95);
+    fill.position.set(-18, 8, 12);
+    this.scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0xffe1b0, 1.15);
+    rim.position.set(4, 10, -20);
+    this.scene.add(rim);
+
+    const under = new THREE.DirectionalLight(0x6c7c96, 0.45);
+    under.position.set(0, -16, 10);
+    this.scene.add(under);
+  }
+
+  _initMaterials() {
+    this.acrylicMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.20,
+      roughness: 0.08,
+      metalness: 0.0,
+      reflectivity: 0.95,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      depthWrite: false,
+    });
+
+    this.acrylicEdgeMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8e2ee,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.14,
+      metalness: 0.05,
+      clearcoat: 1.0,
+    });
+
+    this.trayMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8e2ee,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.18,
+      metalness: 0.04,
+      clearcoat: 0.85,
+    });
+
+    this.usbBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x1c1f24,
+      roughness: 0.42,
+      metalness: 0.35,
+    });
+
+    this.usbMetalMat = new THREE.MeshStandardMaterial({
+      color: 0xd8dde6,
+      roughness: 0.22,
+      metalness: 0.92,
+    });
+
+    this.foamMat = new THREE.MeshStandardMaterial({
+      color: 0x15171c,
+      roughness: 0.92,
+      metalness: 0.02,
+    });
+
+    this.usbCaseShellMat = new THREE.MeshStandardMaterial({
+      color: 0x14171d,
+      roughness: 0.55,
+      metalness: 0.08,
+    });
+
+    // Named paper/artwork materials updated live on upload
+    const keys = [
+      'front',
+      'insideFront',
+      'bookletBack',
+      'insideBack',
+      'rollFlapOut',
+      'rollFlapIn',
+      'trayBack',
+      'trayInside',
+      'spineLeft',
+      'spineRight',
+      'usbFace',
+    ];
+    for (const k of keys) {
+      this.materials[k] = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.58,
+        metalness: 0.02,
+      });
+    }
+
+    this.materials.discFace = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      transparent: true,
+      alphaTest: 0.05,
+      roughness: 0.32,
+      metalness: 0.12,
+    });
+  }
+
+  _makeDiscAlphaTexture(dataUrl, callback) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const size = 1024;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      // Cover-crop square
+      const s = Math.min(img.width, img.height);
+      const sx = (img.width - s) / 2;
+      const sy = (img.height - s) / 2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+      // Punch 15mm center hole out of 120mm disc
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, (size / 2) * (15 / 120), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      callback(tex);
+    };
+    img.src = dataUrl;
+  }
+
+  setTexture(slot, dataUrl) {
+    if (!this.materials[slot]) return;
+    if (slot === 'discFace') {
+      this._makeDiscAlphaTexture(dataUrl, (tex) => {
+        if (this.textures[slot]) this.textures[slot].dispose();
+        this.textures[slot] = tex;
+        this.materials[slot].map = tex;
+        this.materials[slot].needsUpdate = true;
+      });
+      return;
+    }
+    this.loader.load(dataUrl, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      if (this.textures[slot]) this.textures[slot].dispose();
+      this.textures[slot] = tex;
+      this.materials[slot].map = tex;
+      this.materials[slot].needsUpdate = true;
+    });
+  }
+
+  setAllTextures(texMap) {
+    for (const [k, v] of Object.entries(texMap)) {
+      if (v) this.setTexture(k, v);
+    }
+  }
+
+  // =========================================================================
+  // 1. JEWEL CASE (2-Panel, 4-Panel, 6-Panel)
+  // =========================================================================
+  _buildJewelCase() {
+    const CASE_W = 14.2;
+    const CASE_H = 12.5;
+    const CASE_D = 1.0;
+    const TRAY_W = 13.66;
+    const TRAY_H = 11.75;
+    const SPINE_W = 0.635;
+
+    this.jewelGroup = new THREE.Group();
+    this.scene.add(this.jewelGroup);
+
+    // Outside back tray art
+    const backArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(TRAY_W, TRAY_H),
+      this.materials.trayBack
+    );
+    backArt.position.set(0, 0, -CASE_D / 2 + 0.06);
+    backArt.rotation.y = Math.PI;
+    this.jewelGroup.add(backArt);
+
+    // Inside tray art (visible through clear tray)
+    this.insideTrayArtMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(TRAY_W, TRAY_H),
+      this.materials.trayInside
+    );
+    this.insideTrayArtMesh.position.set(0, 0, -CASE_D / 2 + 0.09);
+    this.jewelGroup.add(this.insideTrayArtMesh);
+
+    // Opaque tray bed (hidden when Clear Tray is selected, shown for Black/White tray)
+    this.opaqueTrayBed = new THREE.Mesh(
+      new THREE.BoxGeometry(TRAY_W + 0.1, TRAY_H + 0.1, 0.14),
+      this.trayMat
+    );
+    this.opaqueTrayBed.position.set(0, 0, -CASE_D / 2 + 0.16);
+    this.opaqueTrayBed.visible = false;
+    this.jewelGroup.add(this.opaqueTrayBed);
+
+    // Left & Right Spines
+    const leftSpine = new THREE.Mesh(
+      new THREE.PlaneGeometry(SPINE_W, TRAY_H),
+      this.materials.spineLeft
+    );
+    leftSpine.position.set(-CASE_W / 2 + 0.06, 0, -0.05);
+    leftSpine.rotation.y = -Math.PI / 2;
+    this.jewelGroup.add(leftSpine);
+
+    const rightSpine = new THREE.Mesh(
+      new THREE.PlaneGeometry(SPINE_W, TRAY_H),
+      this.materials.spineRight
+    );
+    rightSpine.position.set(CASE_W / 2 - 0.06, 0, -0.05);
+    rightSpine.rotation.y = Math.PI / 2;
+    this.jewelGroup.add(rightSpine);
+
+    // Acrylic outer shell
+    const backPlate = new THREE.Mesh(new THREE.BoxGeometry(CASE_W, CASE_H, 0.07), this.acrylicMat);
+    backPlate.position.z = -CASE_D / 2;
+    this.jewelGroup.add(backPlate);
+
+    const topWall = new THREE.Mesh(new THREE.BoxGeometry(CASE_W, 0.14, CASE_D), this.acrylicEdgeMat);
+    topWall.position.y = CASE_H / 2 - 0.07;
+    this.jewelGroup.add(topWall);
+
+    const botWall = new THREE.Mesh(new THREE.BoxGeometry(CASE_W, 0.14, CASE_D), this.acrylicEdgeMat);
+    botWall.position.y = -CASE_H / 2 + 0.07;
+    this.jewelGroup.add(botWall);
+
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, CASE_H, CASE_D), this.acrylicEdgeMat);
+    leftWall.position.x = -CASE_W / 2 + 0.05;
+    this.jewelGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, CASE_H, CASE_D), this.acrylicEdgeMat);
+    rightWall.position.x = CASE_W / 2 - 0.05;
+    this.jewelGroup.add(rightWall);
+
+    // Left ribbed hinge strip
+    const hingeW = 1.22;
+    this.hingeGroup = new THREE.Group();
+    this.hingeGroup.position.set(-CASE_W / 2 + hingeW / 2 + 0.08, 0, 0.08);
+    this.hingeBase = new THREE.Mesh(new THREE.BoxGeometry(hingeW, CASE_H - 0.2, 0.72), this.trayMat);
+    this.hingeGroup.add(this.hingeBase);
+    const ribGeo = new THREE.BoxGeometry(hingeW - 0.1, 0.045, 0.05);
+    for (let y = -CASE_H / 2 + 0.45; y <= CASE_H / 2 - 0.45; y += 0.24) {
+      const rib = new THREE.Mesh(ribGeo, this.trayMat);
+      rib.position.set(0, y, 0.37);
+      this.hingeGroup.add(rib);
+    }
+    this.jewelGroup.add(this.hingeGroup);
+
+    // Hub rosette (offset +0.48 units right of tray center to clear hinge)
+    this.hubX = 0.48;
+    this.hubY = 0;
+    const hubGroup = new THREE.Group();
+    hubGroup.position.set(this.hubX, this.hubY, -CASE_D / 2 + 0.26);
+    hubGroup.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 12, 32), this.trayMat));
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.22), this.trayMat);
+      tooth.position.set(Math.cos(ang) * 0.56, Math.sin(ang) * 0.56, 0.04);
+      tooth.rotation.z = ang;
+      hubGroup.add(tooth);
+    }
+    this.jewelGroup.add(hubGroup);
+
+    // CD Disc
+    this.discGroup = new THREE.Group();
+    this.discGroup.position.set(this.hubX, this.hubY, -CASE_D / 2 + 0.34);
+
+    const discFront = new THREE.Mesh(new THREE.PlaneGeometry(12.0, 12.0), this.materials.discFace);
+    discFront.position.z = 0.025;
+    this.discGroup.add(discFront);
+
+    const discBack = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 5.98, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd0d8e8,
+        metalness: 0.92,
+        roughness: 0.14,
+        iridescence: 1.0,
+        iridescenceIOR: 1.4,
+        clearcoat: 1.0,
+      })
+    );
+    discBack.rotation.y = Math.PI;
+    discBack.position.z = -0.025;
+    this.discGroup.add(discBack);
+
+    const discRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.0, 6.0, 0.05, 64, 1, true),
+      this.acrylicEdgeMat
+    );
+    discRim.rotation.x = Math.PI / 2;
+    this.discGroup.add(discRim);
+    this.jewelGroup.add(this.discGroup);
+
+    // Hinged Front Lid
+    const LID_PIVOT_X = -CASE_W / 2 + 1.22;
+    const LID_W = CASE_W - 1.22;
+    this.jewelLidPivot = new THREE.Group();
+    this.jewelLidPivot.position.set(LID_PIVOT_X, 0, CASE_D / 2 - 0.06);
+
+    const frontArt = new THREE.Mesh(new THREE.PlaneGeometry(12.05, 12.0), this.materials.front);
+    frontArt.position.set(LID_W / 2 + 0.12, 0, -0.04);
+    this.jewelLidPivot.add(frontArt);
+
+    const insideFrontArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(12.05, 12.0),
+      this.materials.insideFront
+    );
+    insideFrontArt.position.set(LID_W / 2 + 0.12, 0, -0.07);
+    insideFrontArt.rotation.y = Math.PI;
+    this.jewelLidPivot.add(insideFrontArt);
+
+    const frontAcrylic = new THREE.Mesh(new THREE.BoxGeometry(LID_W, CASE_H, 0.07), this.acrylicMat);
+    frontAcrylic.position.set(LID_W / 2, 0, 0.02);
+    this.jewelLidPivot.add(frontAcrylic);
+
+    for (const ty of [CASE_H / 2 - 0.25, -CASE_H / 2 + 0.25]) {
+      for (const tx of [3.2, 9.8]) {
+        const tab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.14), this.acrylicEdgeMat);
+        tab.position.set(tx, ty, -0.10);
+        this.jewelLidPivot.add(tab);
+      }
+    }
+    this.jewelGroup.add(this.jewelLidPivot);
+  }
+
+  // =========================================================================
+  // 2. USB MEDIA PRESENTATION CASE (Clamshell Case + Foam Recess + 3D USB Drive)
+  // =========================================================================
+  _buildUsbCase() {
+    // Sleek square-ish CD/USB presentation clamshell (13.6 x 12.6 x 1.5 units)
+    const W = 13.6;
+    const H = 12.6;
+    const D = 1.5;
+
+    this.usbCaseGroup = new THREE.Group();
+    this.usbCaseGroup.visible = false;
+    this.scene.add(this.usbCaseGroup);
+
+    // Back shell base
+    const backShell = new THREE.Mesh(
+      new THREE.BoxGeometry(W, H, D * 0.55),
+      this.usbCaseShellMat
+    );
+    backShell.position.z = -D * 0.22;
+    this.usbCaseGroup.add(backShell);
+
+    // Outer back wraparound artwork
+    const usbBackArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.25, H - 0.25),
+      this.materials.trayBack
+    );
+    usbBackArt.position.set(0, 0, -D * 0.505);
+    usbBackArt.rotation.y = Math.PI;
+    this.usbCaseGroup.add(usbBackArt);
+
+    // Spine wraparound artwork (left hinge edge)
+    const usbSpineArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(D - 0.15, H - 0.25),
+      this.materials.spineLeft
+    );
+    usbSpineArt.position.set(-W / 2 - 0.02, 0, 0);
+    usbSpineArt.rotation.y = -Math.PI / 2;
+    this.usbCaseGroup.add(usbSpineArt);
+
+    // Protective outer clear sleeve gloss over back
+    const backSleeve = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.1, H - 0.1),
+      this.acrylicMat
+    );
+    backSleeve.position.set(0, 0, -D * 0.52);
+    backSleeve.rotation.y = Math.PI;
+    this.usbCaseGroup.add(backSleeve);
+
+    // Molded EVA foam interior insert (4 surrounding foam blocks creating a real recessed cavity!)
+    const foamZ = 0.18;
+    const foamH = 0.42;
+    // Top foam block
+    const fTop = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 4.4, foamH), this.foamMat);
+    fTop.position.set(0, 3.85, foamZ);
+    // Bottom foam block
+    const fBot = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 4.4, foamH), this.foamMat);
+    fBot.position.set(0, -3.85, foamZ);
+    // Left foam block
+    const fLeft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, foamH), this.foamMat);
+    fLeft.position.set(-4.85, 0, foamZ);
+    // Right foam block
+    const fRight = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, foamH), this.foamMat);
+    fRight.position.set(4.85, 0, foamZ);
+    // Cavity floor
+    const fFloor = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 3.6), this.foamMat);
+    fFloor.position.set(0, 0, 0.02);
+    this.usbCaseGroup.add(fTop, fBot, fLeft, fRight, fFloor);
+
+    // Subtle interior tray accent border
+    const foamTrim = new THREE.Mesh(
+      new THREE.RingGeometry(4.8, 4.86, 4),
+      new THREE.MeshStandardMaterial({ color: 0x333842, roughness: 0.7 })
+    );
+    foamTrim.rotation.z = Math.PI / 4;
+    foamTrim.position.z = 0.40;
+    this.usbCaseGroup.add(foamTrim);
+
+    // --- 3D USB FLASH DRIVE (seated in foam recess, lifts out & spins!) ---
+    this.usbDriveGroup = new THREE.Group();
+    this.usbDriveGroup.position.set(0, 0, 0.34);
+
+    // Main USB body (4.8 x 2.0 x 0.48 units)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.95, 0.46), this.usbBodyMat);
+    body.position.x = -0.65;
+    this.usbDriveGroup.add(body);
+
+    // Custom printed artwork label on top of USB drive
+    const usbLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 1.65),
+      this.materials.usbFace
+    );
+    usbLabel.position.set(-0.65, 0, 0.24);
+    this.usbDriveGroup.add(usbLabel);
+
+    // Back side label on USB drive
+    const usbLabelBack = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 1.65),
+      this.materials.usbFace
+    );
+    usbLabelBack.position.set(-0.65, 0, -0.24);
+    usbLabelBack.rotation.y = Math.PI;
+    this.usbDriveGroup.add(usbLabelBack);
+
+    // Metallic swivel clip / collar accent
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.05, 0.54), this.usbMetalMat);
+    collar.position.x = 1.62;
+    this.usbDriveGroup.add(collar);
+
+    // USB-A Metal Connector Plug (1.35 x 1.25 x 0.34)
+    const plug = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.24, 0.34), this.usbMetalMat);
+    plug.position.x = 2.42;
+    this.usbDriveGroup.add(plug);
+
+    // Two dark rectangular USB-A connector holes
+    const holeMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.8 });
+    for (const hy of [-0.28, 0.28]) {
+      const hole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.36), holeMat);
+      hole.position.set(2.65, hy, 0);
+      this.usbDriveGroup.add(hole);
+    }
+
+    // Lanyard loop at left end of USB body
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 10, 24), this.usbMetalMat);
+    loop.position.x = -3.02;
+    this.usbDriveGroup.add(loop);
+
+    this.usbCaseGroup.add(this.usbDriveGroup);
+
+    // --- Hinged Front Lid of USB Case ---
+    this.usbLidPivot = new THREE.Group();
+    this.usbLidPivot.position.set(-W / 2, 0, D * 0.45);
+
+    const lidShell = new THREE.Mesh(
+      new THREE.BoxGeometry(W, H, D * 0.28),
+      this.usbCaseShellMat
+    );
+    lidShell.position.set(W / 2, 0, 0);
+    this.usbLidPivot.add(lidShell);
+
+    const usbFrontArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.25, H - 0.25),
+      this.materials.front
+    );
+    usbFrontArt.position.set(W / 2, 0, D * 0.145);
+    this.usbLidPivot.add(usbFrontArt);
+
+    const frontSleeve = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.1, H - 0.1),
+      this.acrylicMat
+    );
+    frontSleeve.position.set(W / 2, 0, D * 0.16);
+    this.usbLidPivot.add(frontSleeve);
+
+    // Inside left lid pocket artwork (booklet/insert card inside USB case lid)
+    const usbInsideLidArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.8, H - 0.8),
+      this.materials.insideFront
+    );
+    usbInsideLidArt.position.set(W / 2, 0, -D * 0.15);
+    usbInsideLidArt.rotation.y = Math.PI;
+    this.usbLidPivot.add(usbInsideLidArt);
+
+    this.usbCaseGroup.add(this.usbLidPivot);
+  }
+
+  // =========================================================================
+  // 3. STANDALONE INTERACTIVE BOOKLET (supports 2-Panel, 4-Panel, 6-Panel)
+  // =========================================================================
+  _buildBooklet() {
+    this.bookletRoot = new THREE.Group();
+    this.bookletRoot.visible = false;
+    this.scene.add(this.bookletRoot);
+
+    const P_W = 12.0;
+    const P_H = 12.0;
+    const P_T = 0.035;
+
+    const makeLeaf = (frontMat, backMat, w) => {
+      const g = new THREE.Group();
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, P_H), frontMat);
+      f.position.z = P_T / 2;
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(w, P_H), backMat);
+      b.position.z = -P_T / 2;
+      b.rotation.y = Math.PI;
+      g.add(f, b);
+      return g;
+    };
+
+    // 2-Panel (single sheet: Front + Inside Front)
+    this.booklet2 = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
+    this.bookletRoot.add(this.booklet2);
+
+    // 4-Panel Bifold (Left: bookletBack / insideBack, Right: front / insideFront)
+    this.booklet4 = new THREE.Group();
+    this.b4Left = makeLeaf(this.materials.bookletBack, this.materials.insideBack, P_W);
+    this.b4Left.position.x = -P_W / 2;
+    this.b4RightPivot = new THREE.Group();
+    const b4Right = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
+    b4Right.position.x = P_W / 2;
+    this.b4RightPivot.add(b4Right);
+    this.booklet4.add(this.b4Left, this.b4RightPivot);
+    this.bookletRoot.add(this.booklet4);
+
+    // 6-Panel Roll-Fold (Left: F1/I3, Center: F2/I2, Right: F3/I1)
+    this.booklet6 = new THREE.Group();
+    const b6Center = makeLeaf(this.materials.bookletBack, this.materials.insideBack, P_W);
+    this.b6LeftPivot = new THREE.Group();
+    this.b6LeftPivot.position.set(-P_W / 2, 0, 0);
+    const b6Left = makeLeaf(this.materials.rollFlapOut, this.materials.rollFlapIn, P_W * 0.989);
+    b6Left.position.x = -(P_W * 0.989) / 2;
+    this.b6LeftPivot.add(b6Left);
+
+    this.b6RightPivot = new THREE.Group();
+    this.b6RightPivot.position.set(P_W / 2, 0, 0);
+    const b6Right = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
+    b6Right.position.x = P_W / 2;
+    this.b6RightPivot.add(b6Right);
+
+    this.booklet6.add(b6Center, this.b6LeftPivot, this.b6RightPivot);
+    this.bookletRoot.add(this.booklet6);
+  }
+
+  // =========================================================================
+  // PUBLIC CONTROLS & CUSTOMIZATIONS
+  // =========================================================================
+  setConfig(cfg) {
+    this.config = cfg;
+    const isUsb = cfg === 'usb-case';
+    if (isUsb && this.viewMode === 'booklet') {
+      this.viewMode = 'case';
+    }
+    this._syncVisibility();
+    this.flyTo(this.viewMode === 'booklet' ? [0, 2, cfg === 'jewel-6' ? 42 : 30] : [0, 1.5, 25]);
+  }
+
+  setViewMode(mode) {
+    if (this.config === 'usb-case' && mode === 'booklet') return;
+    this.viewMode = mode;
+    this._syncVisibility();
+    if (mode === 'booklet') {
+      const z = this.config === 'jewel-6' ? 42 : this.config === 'jewel-4' ? 32 : 22;
+      this.flyTo([0, 1.5, z], [0, 0, 0]);
+    } else {
+      this.flyTo([0, 1.5, 25], [0, 0, 0]);
+    }
+  }
+
+  _syncVisibility() {
+    const isUsb = this.config === 'usb-case';
+    this.jewelGroup.visible = this.viewMode === 'case' && !isUsb;
+    this.usbCaseGroup.visible = this.viewMode === 'case' && isUsb;
+    this.bookletRoot.visible = this.viewMode === 'booklet' && !isUsb;
+
+    this.booklet2.visible = this.config === 'jewel-2';
+    this.booklet4.visible = this.config === 'jewel-4';
+    this.booklet6.visible = this.config === 'jewel-6';
+  }
+
+  setTrayColor(color) {
+    this.trayColor = color;
+    if (color === 'clear') {
+      this.trayMat.color.setHex(0xd8e2ee);
+      this.trayMat.transparent = true;
+      this.trayMat.opacity = 0.34;
+      this.trayMat.roughness = 0.18;
+      this.opaqueTrayBed.visible = false;
+      this.insideTrayArtMesh.visible = true;
+    } else if (color === 'black') {
+      this.trayMat.color.setHex(0x16181d);
+      this.trayMat.transparent = false;
+      this.trayMat.opacity = 1.0;
+      this.trayMat.roughness = 0.45;
+      this.opaqueTrayBed.visible = true;
+      this.insideTrayArtMesh.visible = false;
+    } else if (color === 'white') {
+      this.trayMat.color.setHex(0xeef0f4);
+      this.trayMat.transparent = false;
+      this.trayMat.opacity = 1.0;
+      this.trayMat.roughness = 0.38;
+      this.opaqueTrayBed.visible = true;
+      this.insideTrayArtMesh.visible = false;
+    }
+    this.trayMat.needsUpdate = true;
+  }
+
+  setCaseFinish(finish) {
+    this.caseFinish = finish;
+    if (finish === 'crystal') {
+      this.acrylicMat.color.setHex(0xffffff);
+      this.acrylicMat.opacity = 0.20;
+      this.acrylicMat.roughness = 0.08;
+    } else if (finish === 'smoked') {
+      this.acrylicMat.color.setHex(0x4a5568);
+      this.acrylicMat.opacity = 0.34;
+      this.acrylicMat.roughness = 0.10;
+    } else if (finish === 'frosted') {
+      this.acrylicMat.color.setHex(0xe8eef6);
+      this.acrylicMat.opacity = 0.32;
+      this.acrylicMat.roughness = 0.36;
+    }
+    this.acrylicMat.needsUpdate = true;
+  }
+
+  setUsbFinish(finish) {
+    this.usbFinish = finish;
+    const map = {
+      'matte-black': { color: 0x1c1f24, rough: 0.48, metal: 0.25 },
+      silver: { color: 0xcfd6e0, rough: 0.24, metal: 0.85 },
+      gold: { color: 0xd4ad62, rough: 0.28, metal: 0.82 },
+      navy: { color: 0x1a2a42, rough: 0.40, metal: 0.35 },
+    };
+    const p = map[finish] || map['matte-black'];
+    this.usbBodyMat.color.setHex(p.color);
+    this.usbBodyMat.roughness = p.rough;
+    this.usbBodyMat.metalness = p.metal;
+    this.usbBodyMat.needsUpdate = true;
+  }
+
+  flyTo(camPos, lookAt = [0, 0, 0]) {
+    this._camTarget = new THREE.Vector3(...camPos);
+    this._ctrlTarget = new THREE.Vector3(...lookAt);
+  }
+
+  captureSnapshot() {
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
+  }
+
+  resize() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+
+    // Smooth lid open/close
+    const targetLid = this.lidOpen ? -Math.PI * 0.66 : 0;
+    this._curLid += (targetLid - this._curLid) * 0.09;
+    this.jewelLidPivot.rotation.y = this._curLid;
+    this.usbLidPivot.rotation.y = this._curLid;
+
+    // Smooth media lift (CD or USB Drive)
+    const targetLift = this.mediaLifted ? 1.0 : 0.0;
+    this._curLift += (targetLift - this._curLift) * 0.08;
+
+    // CD disc animation
+    this.discGroup.position.x = this.hubX + this._curLift * 4.8;
+    this.discGroup.position.y = this.hubY + this._curLift * 1.4;
+    this.discGroup.position.z = -0.5 + 0.34 + this._curLift * 6.8;
+    this.discGroup.rotation.y = this._curLift * -0.35;
+    this.discGroup.rotation.x = this._curLift * -0.10;
+    if (this.mediaSpinning && this.config !== 'usb-case') {
+      this.discGroup.rotation.z -= 0.015;
+    }
+
+    // USB Drive animation
+    this.usbDriveGroup.position.x = this._curLift * 2.2;
+    this.usbDriveGroup.position.y = this._curLift * 0.8;
+    this.usbDriveGroup.position.z = 0.34 + this._curLift * 6.2;
+    if (this.mediaSpinning && this.config === 'usb-case') {
+      this.usbDriveGroup.rotation.y += 0.016;
+      this.usbDriveGroup.rotation.x = 0.22;
+    } else {
+      this.usbDriveGroup.rotation.y += (this._curLift * 0.35 - this.usbDriveGroup.rotation.y) * 0.08;
+      this.usbDriveGroup.rotation.x += (this._curLift * -0.18 - this.usbDriveGroup.rotation.x) * 0.08;
+    }
+
+    // Booklet folding animations
+    if (this.config === 'jewel-4') {
+      this.b4RightPivot.rotation.y = this.foldAmount * (Math.PI - 0.04);
+      this.b4RightPivot.position.z = -this.foldAmount * 0.06;
+    } else if (this.config === 'jewel-6') {
+      const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
+      const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
+      this.b6LeftPivot.rotation.y = -f1Phase * (Math.PI - 0.06);
+      this.b6RightPivot.rotation.y = f3Phase * (Math.PI - 0.03);
+      this.b6LeftPivot.position.z = -f1Phase * 0.05;
+      this.b6RightPivot.position.z = -f3Phase * 0.12;
+    } else if (this.config === 'jewel-2') {
+      this.booklet2.rotation.y = this.foldAmount * Math.PI;
+    }
+
+    // Smooth camera flyTo
+    if (this._camTarget && this._ctrlTarget) {
+      this.camera.position.lerp(this._camTarget, 0.08);
+      this.controls.target.lerp(this._ctrlTarget, 0.08);
+      if (this.camera.position.distanceTo(this._camTarget) < 0.08) {
+        this._camTarget = null;
+        this._ctrlTarget = null;
+      }
+    }
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
