@@ -146,16 +146,25 @@ export class ProofStudioScene {
       metalness: 0.92,
     });
 
-    this.foamMat = new THREE.MeshStandardMaterial({
-      color: 0x15171c,
-      roughness: 0.92,
+    // Clear/frosted polypropylene shell material for Kenny's real USB clamshell case
+    this.polyCaseMat = new THREE.MeshPhysicalMaterial({
+      color: 0xeef3f8,
+      transparent: true,
+      opacity: 0.30,
+      roughness: 0.28,
       metalness: 0.02,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.22,
+      depthWrite: false,
     });
 
-    this.usbCaseShellMat = new THREE.MeshStandardMaterial({
-      color: 0x14171d,
-      roughness: 0.55,
-      metalness: 0.08,
+    this.polyClipMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe4ecf4,
+      transparent: true,
+      opacity: 0.52,
+      roughness: 0.24,
+      metalness: 0.04,
+      clearcoat: 0.85,
     });
 
     // Named paper/artwork materials updated live on upload
@@ -433,166 +442,188 @@ export class ProofStudioScene {
   }
 
   // =========================================================================
-  // 2. USB MEDIA PRESENTATION CASE (Clamshell Case + Foam Recess + 3D USB Drive)
+  // 2. CLEAR POLYPROPYLENE USB CLAMSHELL CASE (Matches Kenny's real USB case!)
+  //    Square clear/frosted clamshell + double-sided wraparound sleeve +
+  //    left booklet clips + molded clear USB snap cradle + swivel USB drive
   // =========================================================================
   _buildUsbCase() {
-    // Sleek square-ish CD/USB presentation clamshell (13.6 x 12.6 x 1.5 units)
-    const W = 13.6;
-    const H = 12.6;
-    const D = 1.5;
+    // Compact square polypropylene clamshell (~4.25" x 4.25" x 0.55")
+    const W = 11.4;
+    const H = 11.4;
+    const D = 1.45;
+    const wallT = 0.16;
 
     this.usbCaseGroup = new THREE.Group();
     this.usbCaseGroup.visible = false;
     this.scene.add(this.usbCaseGroup);
 
-    // Back shell base
-    const backShell = new THREE.Mesh(
-      new THREE.BoxGeometry(W, H, D * 0.55),
-      this.usbCaseShellMat
-    );
-    backShell.position.z = -D * 0.22;
-    this.usbCaseGroup.add(backShell);
-
-    // Outer back wraparound artwork
+    // --- RIGHT HALF (Stationary base holding the USB drive) ---
+    // Back outer artwork (visible through clear outer sleeve)
     const usbBackArt = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.25, H - 0.25),
+      new THREE.PlaneGeometry(W - 0.35, H - 0.35),
       this.materials.trayBack
     );
-    usbBackArt.position.set(0, 0, -D * 0.505);
+    usbBackArt.position.set(0, 0, -D / 2 + 0.07);
     usbBackArt.rotation.y = Math.PI;
     this.usbCaseGroup.add(usbBackArt);
 
-    // Spine wraparound artwork (left hinge edge)
+    // Inside right artwork (visible behind the clear USB cradle!)
+    const usbInsideRightArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(W - 0.35, H - 0.35),
+      this.materials.trayInside
+    );
+    usbInsideRightArt.position.set(0, 0, -D / 2 + 0.10);
+    this.usbCaseGroup.add(usbInsideRightArt);
+
+    // Spine wraparound artwork (left hinge edge of base)
     const usbSpineArt = new THREE.Mesh(
-      new THREE.PlaneGeometry(D - 0.15, H - 0.25),
+      new THREE.PlaneGeometry(D - 0.12, H - 0.35),
       this.materials.spineLeft
     );
-    usbSpineArt.position.set(-W / 2 - 0.02, 0, 0);
+    usbSpineArt.position.set(-W / 2 + 0.04, 0, 0);
     usbSpineArt.rotation.y = -Math.PI / 2;
     this.usbCaseGroup.add(usbSpineArt);
 
-    // Protective outer clear sleeve gloss over back
-    const backSleeve = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.1, H - 0.1),
-      this.acrylicMat
-    );
-    backSleeve.position.set(0, 0, -D * 0.52);
-    backSleeve.rotation.y = Math.PI;
-    this.usbCaseGroup.add(backSleeve);
+    // Clear frosted polypropylene back plate & raised perimeter rim walls
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.08), this.polyCaseMat);
+    backWall.position.z = -D / 2;
+    this.usbCaseGroup.add(backWall);
 
-    // Molded EVA foam interior insert (4 surrounding foam blocks creating a real recessed cavity!)
-    const foamZ = 0.18;
-    const foamH = 0.42;
-    // Top foam block
-    const fTop = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 4.4, foamH), this.foamMat);
-    fTop.position.set(0, 3.85, foamZ);
-    // Bottom foam block
-    const fBot = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 4.4, foamH), this.foamMat);
-    fBot.position.set(0, -3.85, foamZ);
-    // Left foam block
-    const fLeft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, foamH), this.foamMat);
-    fLeft.position.set(-4.85, 0, foamZ);
-    // Right foam block
-    const fRight = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, foamH), this.foamMat);
-    fRight.position.set(4.85, 0, foamZ);
-    // Cavity floor
-    const fFloor = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 3.6), this.foamMat);
-    fFloor.position.set(0, 0, 0.02);
-    this.usbCaseGroup.add(fTop, fBot, fLeft, fRight, fFloor);
+    for (const [bw, bh, bd, bx, by, bz] of [
+      [W, wallT, D * 0.55, 0, H / 2 - wallT / 2, -D * 0.22],
+      [W, wallT, D * 0.55, 0, -H / 2 + wallT / 2, -D * 0.22],
+      [wallT, H, D * 0.55, W / 2 - wallT / 2, 0, -D * 0.22],
+      [0.09, H, D, -W / 2, 0, 0], // living hinge spine
+    ]) {
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), this.polyClipMat);
+      rim.position.set(bx, by, bz);
+      this.usbCaseGroup.add(rim);
+    }
 
-    // Subtle interior tray accent border
-    const foamTrim = new THREE.Mesh(
-      new THREE.RingGeometry(4.8, 4.86, 4),
-      new THREE.MeshStandardMaterial({ color: 0x333842, roughness: 0.7 })
-    );
-    foamTrim.rotation.z = Math.PI / 4;
-    foamTrim.position.z = 0.40;
-    this.usbCaseGroup.add(foamTrim);
+    // Molded clear polypropylene dual-arm USB snap cradle (matches Photos 3 & 4!)
+    const cradleZ = -D / 2 + 0.36;
+    const cradleY = -0.75;
+    for (const side of [-1, 1]) {
+      // Curved outer finger-recess cradle wing
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.16, 10, 20, Math.PI * 1.1),
+        this.polyClipMat
+      );
+      arc.position.set(side * 2.75, cradleY, cradleZ);
+      arc.rotation.z = side === -1 ? Math.PI * 0.45 : -Math.PI * 0.55;
+      this.usbCaseGroup.add(arc);
 
-    // --- 3D USB FLASH DRIVE (seated in foam recess, lifts out & spins!) ---
+      // Vertical reinforcement post rising above cradle
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 0.34), this.polyClipMat);
+      post.position.set(side * 2.55, cradleY + 1.45, cradleZ);
+      this.usbCaseGroup.add(post);
+    }
+    // Top snap tab over USB body
+    const topClip = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.28, 0.48), this.polyClipMat);
+    topClip.position.set(0, cradleY + 1.02, cradleZ + 0.08);
+    this.usbCaseGroup.add(topClip);
+
+    // --- CLASSIC SWIVEL USB FLASH DRIVE (seated in clear plastic cradle!) ---
     this.usbDriveGroup = new THREE.Group();
-    this.usbDriveGroup.position.set(0, 0, 0.34);
+    this.usbDriveGroup.position.set(0, cradleY, cradleZ + 0.08);
 
-    // Main USB body (4.8 x 2.0 x 0.48 units)
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.95, 0.46), this.usbBodyMat);
-    body.position.x = -0.65;
-    this.usbDriveGroup.add(body);
+    // Inner matte black rubberized drive core
+    const innerCore = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 1.48, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.72, metalness: 0.1 })
+    );
+    innerCore.position.x = -0.15;
+    this.usbDriveGroup.add(innerCore);
 
-    // Custom printed artwork label on top of USB drive
+    // Metallic U-shaped swivel shield (customizable finish: Black / Silver / Gold / Navy)
+    const shieldTop = new THREE.Mesh(new THREE.BoxGeometry(4.35, 1.56, 0.08), this.usbBodyMat);
+    shieldTop.position.set(0.15, 0, 0.27);
+    const shieldBot = new THREE.Mesh(new THREE.BoxGeometry(4.35, 1.56, 0.08), this.usbBodyMat);
+    shieldBot.position.set(0.15, 0, -0.27);
+    const shieldEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.62, 24), this.usbBodyMat);
+    shieldEnd.rotation.x = Math.PI / 2;
+    shieldEnd.position.set(2.3, 0, 0);
+    this.usbDriveGroup.add(shieldTop, shieldBot, shieldEnd);
+
+    // Circular swivel pivot rivet ring on right end (exact classic swivel USB detail!)
+    const rivetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.46, 0.06, 12, 28),
+      this.usbMetalMat
+    );
+    rivetRing.position.set(1.65, 0, 0.32);
+    const rivetCenter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.42, 0.06, 24),
+      new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.55 })
+    );
+    rivetCenter.rotation.x = Math.PI / 2;
+    rivetCenter.position.set(1.65, 0, 0.30);
+    this.usbDriveGroup.add(rivetRing, rivetCenter);
+
+    // Custom printed logo/artwork plate on the swivel shield
     const usbLabel = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 1.65),
+      new THREE.PlaneGeometry(3.15, 1.24),
       this.materials.usbFace
     );
-    usbLabel.position.set(-0.65, 0, 0.24);
+    usbLabel.position.set(-0.35, 0, 0.32);
     this.usbDriveGroup.add(usbLabel);
 
-    // Back side label on USB drive
     const usbLabelBack = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 1.65),
+      new THREE.PlaneGeometry(3.15, 1.24),
       this.materials.usbFace
     );
-    usbLabelBack.position.set(-0.65, 0, -0.24);
+    usbLabelBack.position.set(-0.35, 0, -0.32);
     usbLabelBack.rotation.y = Math.PI;
     this.usbDriveGroup.add(usbLabelBack);
 
-    // Metallic swivel clip / collar accent
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.05, 0.54), this.usbMetalMat);
-    collar.position.x = 1.62;
-    this.usbDriveGroup.add(collar);
-
-    // USB-A Metal Connector Plug (1.35 x 1.25 x 0.34)
-    const plug = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.24, 0.34), this.usbMetalMat);
-    plug.position.x = 2.42;
+    // USB-A Metal Connector Plug peeking slightly on left end
+    const plug = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.12, 0.32), this.usbMetalMat);
+    plug.position.x = -2.45;
     this.usbDriveGroup.add(plug);
-
-    // Two dark rectangular USB-A connector holes
-    const holeMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.8 });
-    for (const hy of [-0.28, 0.28]) {
-      const hole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.36), holeMat);
-      hole.position.set(2.65, hy, 0);
-      this.usbDriveGroup.add(hole);
-    }
-
-    // Lanyard loop at left end of USB body
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 10, 24), this.usbMetalMat);
-    loop.position.x = -3.02;
-    this.usbDriveGroup.add(loop);
 
     this.usbCaseGroup.add(this.usbDriveGroup);
 
-    // --- Hinged Front Lid of USB Case ---
+    // --- LEFT HINGED LID (Clear polypropylene + Front Cover + Inside Left Art + 2 Booklet Clips) ---
     this.usbLidPivot = new THREE.Group();
-    this.usbLidPivot.position.set(-W / 2, 0, D * 0.45);
+    this.usbLidPivot.position.set(-W / 2, 0, D / 2 - 0.04);
 
-    const lidShell = new THREE.Mesh(
-      new THREE.BoxGeometry(W, H, D * 0.28),
-      this.usbCaseShellMat
-    );
-    lidShell.position.set(W / 2, 0, 0);
-    this.usbLidPivot.add(lidShell);
+    // Clear polypropylene front lid wall + perimeter rim
+    const lidWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.08), this.polyCaseMat);
+    lidWall.position.set(W / 2, 0, 0.02);
+    this.usbLidPivot.add(lidWall);
 
+    for (const [bw, bh, bd, bx, by, bz] of [
+      [W, wallT, D * 0.45, W / 2, H / 2 - wallT / 2, -D * 0.20],
+      [W, wallT, D * 0.45, W / 2, -H / 2 + wallT / 2, -D * 0.20],
+      [wallT, H, D * 0.45, W - wallT / 2, 0, -D * 0.20],
+    ]) {
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), this.polyClipMat);
+      rim.position.set(bx, by, bz);
+      this.usbLidPivot.add(rim);
+    }
+
+    // Outside Front Cover artwork
     const usbFrontArt = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.25, H - 0.25),
+      new THREE.PlaneGeometry(W - 0.35, H - 0.35),
       this.materials.front
     );
-    usbFrontArt.position.set(W / 2, 0, D * 0.145);
+    usbFrontArt.position.set(W / 2, 0, -0.04);
     this.usbLidPivot.add(usbFrontArt);
 
-    const frontSleeve = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.1, H - 0.1),
-      this.acrylicMat
-    );
-    frontSleeve.position.set(W / 2, 0, D * 0.16);
-    this.usbLidPivot.add(frontSleeve);
-
-    // Inside left lid pocket artwork (booklet/insert card inside USB case lid)
+    // Inside Left artwork (visible when lid opens, behind the two booklet clips!)
     const usbInsideLidArt = new THREE.Mesh(
-      new THREE.PlaneGeometry(W - 0.8, H - 0.8),
+      new THREE.PlaneGeometry(W - 0.35, H - 0.35),
       this.materials.insideFront
     );
-    usbInsideLidArt.position.set(W / 2, 0, -D * 0.15);
+    usbInsideLidArt.position.set(W / 2, 0, -0.07);
     usbInsideLidArt.rotation.y = Math.PI;
     this.usbLidPivot.add(usbInsideLidArt);
+
+    // Two molded clear plastic booklet-retention clips on the inside left lid (Photos 3 & 4!)
+    for (const cy of [3.2, -3.2]) {
+      const clip = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.16), this.polyClipMat);
+      clip.position.set(W - 1.25, cy, -0.18);
+      this.usbLidPivot.add(clip);
+    }
 
     this.usbCaseGroup.add(this.usbLidPivot);
   }
@@ -981,10 +1012,10 @@ export class ProofStudioScene {
       this.discGroup.rotation.z -= 0.015;
     }
 
-    // USB Drive animation (moves clear to the right so full foam recess is visible)
+    // USB Drive animation (lifts out of clear cradle to the right so full inside-right art is visible)
     this.usbDriveGroup.position.x = this._curLift * 8.6;
-    this.usbDriveGroup.position.y = this._curLift * 0.6;
-    this.usbDriveGroup.position.z = 0.34 + this._curLift * 4.5;
+    this.usbDriveGroup.position.y = -0.75 + this._curLift * 0.85;
+    this.usbDriveGroup.position.z = -0.28 + this._curLift * 4.5;
     if (this.mediaSpinning && this.config === 'usb-case') {
       this.usbDriveGroup.rotation.y += 0.016;
       this.usbDriveGroup.rotation.x = 0.22;

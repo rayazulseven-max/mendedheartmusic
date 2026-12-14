@@ -303,31 +303,43 @@ if (isJewel) {
     bookletRoot.add(c, b6LeftPivot, b6RightPivot);
   }
 } else if (isUsb) {
-  const W = 13.6, H = 12.6, D = 1.5;
-  const shell = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.55 });
-  const foam = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.92 });
+  const W = 11.4, H = 11.4, D = 1.45, wallT = 0.16;
+  const polyCase = new THREE.MeshPhysicalMaterial({ color: 0xeef3f8, transparent: true, opacity: 0.30, roughness: 0.28, clearcoat: 0.7, depthWrite: false });
+  const polyClip = new THREE.MeshPhysicalMaterial({ color: 0xe4ecf4, transparent: true, opacity: 0.52, roughness: 0.24, clearcoat: 0.85 });
   const uColors = { 'matte-black': 0x1c1f24, silver: 0xcfd6e0, gold: 0xd4ad62, navy: 0x1a2a42 };
   const uBody = new THREE.MeshStandardMaterial({ color: uColors[DATA.usbFinish] || 0x1c1f24, roughness: 0.35, metalness: 0.55 });
   const uMetal = new THREE.MeshStandardMaterial({ color: 0xd8dde6, roughness: 0.22, metalness: 0.92 });
 
-  const bs = new THREE.Mesh(new THREE.BoxGeometry(W, H, D*0.55), shell); bs.position.z = -D*0.22; usbGroup.add(bs);
-  const ba = new THREE.Mesh(new THREE.PlaneGeometry(W-0.25, H-0.25), paper(DATA.textures.trayBack)); ba.position.z = -D*0.505; ba.rotation.y = Math.PI; usbGroup.add(ba);
-  const sp = new THREE.Mesh(new THREE.PlaneGeometry(D-0.15, H-0.25), paper(DATA.textures.spineLeft)); sp.position.x = -W/2-0.02; sp.rotation.y = -Math.PI/2; usbGroup.add(sp);
-  for (const [w,h,x,y] of [[W-0.5,4.4,0,3.85],[W-0.5,4.4,0,-3.85],[3.4,3.4,-4.85,0],[3.4,3.4,4.85,0]]) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(w,h,0.42), foam); f.position.set(x,y,0.18); usbGroup.add(f);
+  const ba = new THREE.Mesh(new THREE.PlaneGeometry(W-0.35, H-0.35), paper(DATA.textures.trayBack)); ba.position.z = -D/2+0.07; ba.rotation.y = Math.PI; usbGroup.add(ba);
+  const ir = new THREE.Mesh(new THREE.PlaneGeometry(W-0.35, H-0.35), paper(DATA.textures.trayInside)); ir.position.z = -D/2+0.10; usbGroup.add(ir);
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(D-0.12, H-0.35), paper(DATA.textures.spineLeft)); sp.position.x = -W/2+0.04; sp.rotation.y = -Math.PI/2; usbGroup.add(sp);
+  const bw = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.08), polyCase); bw.position.z = -D/2; usbGroup.add(bw);
+  for (const [w,h,d,x,y,z] of [[W,wallT,D*0.55,0,H/2-wallT/2,-D*0.22],[W,wallT,D*0.55,0,-H/2+wallT/2,-D*0.22],[wallT,H,D*0.55,W/2-wallT/2,0,-D*0.22],[0.09,H,D,-W/2,0,0]]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), polyClip); r.position.set(x,y,z); usbGroup.add(r);
   }
-  usbDriveGroup.position.set(0, 0, 0.34);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.95, 0.46), uBody); body.position.x = -0.65; usbDriveGroup.add(body);
-  const ul1 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.65), paper(DATA.textures.usbFace)); ul1.position.set(-0.65, 0, 0.24); usbDriveGroup.add(ul1);
-  const ul2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.65), paper(DATA.textures.usbFace)); ul2.position.set(-0.65, 0, -0.24); ul2.rotation.y = Math.PI; usbDriveGroup.add(ul2);
-  const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.05, 0.54), uMetal); col.position.x = 1.62; usbDriveGroup.add(col);
-  const plug = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.24, 0.34), uMetal); plug.position.x = 2.42; usbDriveGroup.add(plug);
+  const cZ = -D/2+0.36, cY = -0.75;
+  for (const s of [-1, 1]) {
+    const a = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.16, 10, 20, Math.PI*1.1), polyClip);
+    a.position.set(s*2.75, cY, cZ); a.rotation.z = s===-1 ? Math.PI*0.45 : -Math.PI*0.55; usbGroup.add(a);
+  }
+  const tc = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.28, 0.48), polyClip); tc.position.set(0, cY+1.02, cZ+0.08); usbGroup.add(tc);
+
+  usbDriveGroup.position.set(0, cY, cZ+0.08);
+  const core = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.48, 0.46), new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.72 })); core.position.x = -0.15; usbDriveGroup.add(core);
+  const st = new THREE.Mesh(new THREE.BoxGeometry(4.35, 1.56, 0.08), uBody); st.position.set(0.15, 0, 0.27); usbDriveGroup.add(st);
+  const sb = new THREE.Mesh(new THREE.BoxGeometry(4.35, 1.56, 0.08), uBody); sb.position.set(0.15, 0, -0.27); usbDriveGroup.add(sb);
+  const se = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.62, 24), uBody); se.rotation.x = Math.PI/2; se.position.x = 2.3; usbDriveGroup.add(se);
+  const rv = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.06, 12, 28), uMetal); rv.position.set(1.65, 0, 0.32); usbDriveGroup.add(rv);
+  const ul1 = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 1.24), paper(DATA.textures.usbFace)); ul1.position.set(-0.35, 0, 0.32); usbDriveGroup.add(ul1);
+  const ul2 = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 1.24), paper(DATA.textures.usbFace)); ul2.position.set(-0.35, 0, -0.32); ul2.rotation.y = Math.PI; usbDriveGroup.add(ul2);
+  const plug = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.12, 0.32), uMetal); plug.position.x = -2.45; usbDriveGroup.add(plug);
   usbGroup.add(usbDriveGroup);
 
-  usbLidPivot.position.set(-W/2, 0, D*0.45);
-  const ls = new THREE.Mesh(new THREE.BoxGeometry(W, H, D*0.28), shell); ls.position.x = W/2; usbLidPivot.add(ls);
-  const fa = new THREE.Mesh(new THREE.PlaneGeometry(W-0.25, H-0.25), paper(DATA.textures.front)); fa.position.set(W/2, 0, D*0.145); usbLidPivot.add(fa);
-  const ia = new THREE.Mesh(new THREE.PlaneGeometry(W-0.8, H-0.8), paper(DATA.textures.insideFront)); ia.position.set(W/2, 0, -D*0.15); ia.rotation.y = Math.PI; usbLidPivot.add(ia);
+  usbLidPivot.position.set(-W/2, 0, D/2-0.04);
+  const lw = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.08), polyCase); lw.position.set(W/2, 0, 0.02); usbLidPivot.add(lw);
+  const fa = new THREE.Mesh(new THREE.PlaneGeometry(W-0.35, H-0.35), paper(DATA.textures.front)); fa.position.set(W/2, 0, -0.04); usbLidPivot.add(fa);
+  const ia = new THREE.Mesh(new THREE.PlaneGeometry(W-0.35, H-0.35), paper(DATA.textures.insideFront)); ia.position.set(W/2, 0, -0.07); ia.rotation.y = Math.PI; usbLidPivot.add(ia);
+  for (const cy of [3.2, -3.2]) { const cl = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.16), polyClip); cl.position.set(W-1.25, cy, -0.18); usbLidPivot.add(cl); }
   usbGroup.add(usbLidPivot);
 } else if (isGreeting) {
   camera.position.set(2.5, 1.5, 29);
@@ -419,7 +431,7 @@ function animate() {
       b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
     }
   } else if (isUsb) {
-    usbDriveGroup.position.set(curLift*8.6, curLift*0.6, 0.34 + curLift*4.5);
+    usbDriveGroup.position.set(curLift*8.6, -0.75 + curLift*0.85, -0.28 + curLift*4.5);
     if (spinning) { usbDriveGroup.rotation.y += 0.016; usbDriveGroup.rotation.x = 0.22; }
     else { usbDriveGroup.rotation.y += (curLift*0.35 - usbDriveGroup.rotation.y)*0.08; usbDriveGroup.rotation.x += (curLift*-0.18 - usbDriveGroup.rotation.x)*0.08; }
   } else if (isGreeting) {

@@ -59,11 +59,12 @@ const SLOTS_BY_CONFIG = {
     { key: 'spineRight', name: 'Right Spine', hint: 'Vertical strip (top-to-bottom)' },
   ],
   'usb-case': [
-    { key: 'front', name: 'Case Front Cover', hint: 'Front wraparound panel' },
-    { key: 'trayBack', name: 'Case Back Cover', hint: 'Back wraparound panel' },
-    { key: 'spineLeft', name: 'Case Spine', hint: 'Left spine strip' },
-    { key: 'insideFront', name: 'Inside Lid Card', hint: 'Pocket insert inside left lid' },
-    { key: 'usbFace', name: 'USB Drive Imprint', hint: 'Wide 2.2:1 drive body artwork' },
+    { key: 'front', name: 'Front Cover', hint: 'Square outer right of wraparound' },
+    { key: 'trayBack', name: 'Back Cover', hint: 'Square outer left of wraparound' },
+    { key: 'spineLeft', name: 'Case Spine', hint: 'Center spine strip of wraparound' },
+    { key: 'insideFront', name: 'Inside Left (Lid)', hint: 'Visible under left booklet clips' },
+    { key: 'trayInside', name: 'Inside Right (Behind USB)', hint: 'Visible behind clear USB cradle' },
+    { key: 'usbFace', name: 'Swivel USB Logo Imprint', hint: 'Wide 2.5:1 logo on swivel clip' },
   ],
   'greeting-card': [
     { key: 'cardFront', name: 'Front Cover (5"×7")', hint: 'Outside right half' },
