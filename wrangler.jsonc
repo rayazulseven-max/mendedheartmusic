@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mhm-proof-studio",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "r2_buckets": [
+    {
+      "binding": "PROOFS_BUCKET",
+      "bucket_name": "mhm-proofs"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "mhm.rayazul.com",
+      "custom_domain": true
+    }
+  ]
+}

@@ -252,22 +252,30 @@
       <h3>Share 3D Proof with Client</h3>
       <p>Export a clean, branded proof for client approval—no login or editor clutter.</p>
 
-      <div class="share-card">
-        <h4>1. Download Self-Contained Client Proof (.html)</h4>
-        <small>Recommended — bundles all uploaded artwork, hardware settings, and the interactive 3D viewer into one standalone HTML file you can email, send on Discord, or upload to mendedheartmusic.com/proofs/.</small>
-        <button class="btn-primary" id="btn-export-html">Download Standalone 3D Proof (.html)</button>
+      <div class="share-card share-card-featured">
+        <h4>1. Create Live Client Share Link (Cloudflare R2)</h4>
+        <small>Uploads your customized 3D proof with all artwork and returns a clean client link (<code>mhm.rayazul.com/p/...</code>). Automatically deleted after 45 days.</small>
+        <button class="btn-primary" id="btn-create-r2-link">Generate Shareable Client Link</button>
+        <div class="share-link-result hidden" id="r2-link-result">
+          <input id="r2-link-input" type="text" readonly />
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <button class="btn-primary" id="btn-copy-r2" style="flex:1;padding:7px 10px;font-size:12px;">Copy Link</button>
+            <a class="btn-secondary" id="btn-open-r2" href="#" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;padding:7px 10px;font-size:12px;">Open Proof &nearr;</a>
+          </div>
+          <div class="r2-expiry-note">Link active for 45 days &bull; Auto-deletes from storage</div>
+        </div>
       </div>
 
       <div class="share-card">
-        <h4>2. Download Current Angle Snapshot (.png)</h4>
-        <small>Captures a crisp studio PNG screenshot of your current 3D view for quick client approval texts or emails.</small>
+        <h4>2. Download Offline Standalone Proof (.html)</h4>
+        <small>Saves a single self-contained HTML file to your computer that works forever offline.</small>
+        <button class="btn-secondary" id="btn-export-html">Download Standalone 3D Proof (.html)</button>
+      </div>
+
+      <div class="share-card">
+        <h4>3. Download Current Angle Snapshot (.png)</h4>
+        <small>Captures a crisp studio PNG screenshot of your current 3D view for quick texts or emails.</small>
         <button class="btn-secondary" id="btn-export-png">Download Studio Snapshot (.png)</button>
-      </div>
-
-      <div class="share-card">
-        <h4>3. Copy Client View Link</h4>
-        <small>Copies this studio URL in clean client-only preview mode (ideal when hosting default/preset proofs online).</small>
-        <button class="btn-secondary" id="btn-copy-link">Copy Client Preview Link</button>
       </div>
 
       <button class="btn-secondary modal-close" id="btn-close-share">Close</button>

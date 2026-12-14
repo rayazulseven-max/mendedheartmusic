@@ -526,13 +526,71 @@ document.getElementById('btn-exit-client').onclick = () => {
 
 // --- Share Modal & Exporters ---
 const shareModal = document.getElementById('share-modal');
-document.getElementById('btn-open-share').onclick = () => shareModal.classList.remove('hidden');
+const r2ResultBox = document.getElementById('r2-link-result');
+const r2LinkInput = document.getElementById('r2-link-input');
+const r2OpenBtn = document.getElementById('btn-open-r2');
+const btnCreateR2 = document.getElementById('btn-create-r2-link');
+
+document.getElementById('btn-open-share').onclick = () => {
+  r2ResultBox.classList.add('hidden');
+  btnCreateR2.disabled = false;
+  btnCreateR2.textContent = 'Generate Shareable Client Link';
+  shareModal.classList.remove('hidden');
+};
 document.getElementById('btn-close-share').onclick = () => shareModal.classList.add('hidden');
 shareModal.onclick = (e) => { if (e.target === shareModal) shareModal.classList.add('hidden'); };
 
 function slugify(s) {
   return (s || 'client-proof').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client-proof';
 }
+
+btnCreateR2.onclick = async () => {
+  btnCreateR2.disabled = true;
+  btnCreateR2.textContent = 'Uploading 3D Proof...';
+  try {
+    const html = generateClientProofHtml(state);
+    const res = await fetch('/api/share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: state.projectTitle,
+        artist: state.artistName,
+        config: state.config,
+        html,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || `Upload failed (${res.status})`);
+    }
+    r2LinkInput.value = data.url;
+    r2OpenBtn.href = data.url;
+    r2ResultBox.classList.remove('hidden');
+    btnCreateR2.textContent = 'Link Created! Generate Another';
+    btnCreateR2.disabled = false;
+    try {
+      await navigator.clipboard.writeText(data.url);
+      showToast('Share link created & copied to clipboard!');
+    } catch {
+      showToast('Share link created!');
+    }
+  } catch (err) {
+    btnCreateR2.disabled = false;
+    btnCreateR2.textContent = 'Generate Shareable Client Link';
+    showToast(err.message || 'Cloud upload requires live mhm.rayazul.com deployment');
+  }
+};
+
+document.getElementById('btn-copy-r2').onclick = async () => {
+  if (!r2LinkInput.value) return;
+  try {
+    await navigator.clipboard.writeText(r2LinkInput.value);
+    showToast('Client link copied!');
+  } catch {
+    r2LinkInput.select();
+    showToast('Press Ctrl+C to copy');
+  }
+};
 
 document.getElementById('btn-export-html').onclick = () => {
   const html = generateClientProofHtml(state);
@@ -545,20 +603,6 @@ document.getElementById('btn-export-png').onclick = () => {
   const fname = `${slugify(state.projectTitle)}-3d-snapshot.png`;
   downloadDataUrl(fname, dataUrl);
   showToast(`Saved ${fname}`);
-};
-document.getElementById('btn-copy-link').onclick = async () => {
-  const url = new URL(window.location.href);
-  url.searchParams.set('view', 'client');
-  url.searchParams.set('cfg', state.config);
-  url.searchParams.set('title', state.projectTitle);
-  url.searchParams.set('artist', state.artistName);
-  url.searchParams.set('brand', state.brand);
-  try {
-    await navigator.clipboard.writeText(url.toString());
-    showToast('Client preview link copied!');
-  } catch {
-    showToast('Link ready in address bar');
-  }
 };
 
 // =========================================================================
