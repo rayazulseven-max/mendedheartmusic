@@ -222,6 +222,51 @@
     </div>
   </div>
 
+  <!-- Advanced Image Crop & Alignment Modal -->
+  <div class="modal-backdrop hidden" id="crop-modal">
+    <div class="modal crop-modal">
+      <div class="crop-header">
+        <div>
+          <h3 id="crop-title">Adjust &amp; Crop Artwork</h3>
+          <p id="crop-sub" style="margin-bottom:0;">Drag image to reposition &bull; Scroll or slide to zoom &bull; Align to guides</p>
+        </div>
+        <button class="slot-reset" id="btn-crop-close-x" title="Close" style="width:28px;height:28px;font-size:16px;">&times;</button>
+      </div>
+
+      <div class="crop-stage-wrap">
+        <canvas id="crop-canvas"></canvas>
+      </div>
+
+      <div class="crop-controls">
+        <div class="crop-slider-row">
+          <label>Zoom <span id="crop-zoom-val">100%</span></label>
+          <input id="crop-zoom" type="range" min="50" max="300" value="100" />
+        </div>
+        <div class="crop-slider-row">
+          <label>Horizontal (X) <span id="crop-x-val">0%</span></label>
+          <input id="crop-x" type="range" min="-50" max="50" step="0.5" value="0" />
+        </div>
+        <div class="crop-slider-row">
+          <label>Vertical (Y) <span id="crop-y-val">0%</span></label>
+          <input id="crop-y" type="range" min="-50" max="50" step="0.5" value="0" />
+        </div>
+        <div class="crop-slider-row">
+          <label>Rotate <span id="crop-rot-val">0°</span></label>
+          <input id="crop-rot" type="range" min="-180" max="180" step="1" value="0" />
+        </div>
+      </div>
+
+      <div class="crop-actions">
+        <button class="btn-secondary" id="btn-crop-rot-l" style="width:auto;padding:8px 10px;">-90°</button>
+        <button class="btn-secondary" id="btn-crop-rot-r" style="width:auto;padding:8px 10px;">+90°</button>
+        <button class="btn-secondary" id="btn-crop-center-hub" style="width:auto;padding:8px 10px;" title="Center image on CD Hub">Snap Hub</button>
+        <button class="btn-secondary" id="btn-crop-reset" style="width:auto;padding:8px 10px;">Reset</button>
+        <div style="flex:1;"></div>
+        <button class="btn-primary" id="btn-crop-apply" style="width:auto;padding:9px 20px;">Apply Crop</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast hidden" id="toast"></div>
 
   <script type="module" src="/src/main.js"></script>

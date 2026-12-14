@@ -1,0 +1,207 @@
+/**
+ * Exact target physical aspect ratios & output dimensions per upload slot,
+ * plus a clean interactive Pan / Zoom / Rotate / Guide-Overlay Cropper.
+ */
+
+export const SLOT_SPECS = {
+  front:        { w: 1024, h: 1024, guide: 'safe' },
+  insideFront:  { w: 1024, h: 1024, guide: 'safe' },
+  bookletBack:  { w: 1024, h: 1024, guide: 'safe' },
+  insideBack:   { w: 1024, h: 1024, guide: 'safe' },
+  rollFlapOut:  { w: 1012, h: 1024, guide: 'safe' },
+  rollFlapIn:   { w: 1012, h: 1024, guide: 'safe' },
+  trayBack:     { w: 1200, h: 1032, guide: 'tray-back' },   // 13.66 : 11.75 exact ratio
+  trayInside:   { w: 1200, h: 1032, guide: 'tray-inside' }, // 13.66 : 11.75 + CD hub target!
+  spineLeft:    { w: 140,  h: 1120, guide: 'safe' },
+  spineRight:   { w: 140,  h: 1120, guide: 'safe' },
+  discFace:     { w: 1024, h: 1024, guide: 'disc' },
+  usbFace:      { w: 880,  h: 346,  guide: 'safe' },
+  cardFront:    { w: 800,  h: 1120, guide: 'safe' },        // 5:7
+  cardBack:     { w: 800,  h: 1120, guide: 'safe' },
+  cardInLeft:   { w: 800,  h: 1120, guide: 'safe' },
+  cardInRight:  { w: 800,  h: 1120, guide: 'card-cd' },
+  broOutLeft:   { w: 560,  h: 1298, guide: 'safe' },        // 3.67:8.5
+  broOutCenter: { w: 560,  h: 1298, guide: 'safe' },
+  broOutRight:  { w: 560,  h: 1298, guide: 'safe' },
+  broInLeft:    { w: 560,  h: 1298, guide: 'safe' },
+  broInCenter:  { w: 560,  h: 1298, guide: 'safe' },
+  broInRight:   { w: 560,  h: 1298, guide: 'safe' },
+  bizFront:     { w: 1050, h: 600,  guide: 'safe' },        // 3.5:2
+  bizBack:      { w: 1050, h: 600,  guide: 'safe' },
+};
+
+export function defaultCropParams() {
+  return { zoom: 1.0, panX: 0.0, panY: 0.0, rotate: 0, bg: '#101216' };
+}
+
+/**
+ * Render a loaded HTMLImageElement into an exact target aspect-ratio canvas
+ * using cover-crop base scaling + user pan/zoom/rotate transforms.
+ * panX / panY are normalized relative to output width / height (-1..+1).
+ */
+export function renderCroppedDataUrl(img, slotKey, params = defaultCropParams()) {
+  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024 };
+  const c = document.createElement('canvas');
+  c.width = spec.w;
+  c.height = spec.h;
+  const ctx = c.getContext('2d');
+  drawTransformedImage(ctx, img, spec.w, spec.h, params);
+  const keepAlpha = slotKey === 'discFace';
+  return keepAlpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
+}
+
+export function drawTransformedImage(ctx, img, outW, outH, params) {
+  ctx.save();
+  ctx.fillStyle = params.bg || '#101216';
+  ctx.fillRect(0, 0, outW, outH);
+
+  // Base cover-crop scale so zoom=1.0 fills the target frame with zero stretching
+  const baseScale = Math.max(outW / img.width, outH / img.height);
+  const scale = baseScale * (params.zoom || 1.0);
+  const rad = ((params.rotate || 0) * Math.PI) / 180;
+
+  ctx.translate(outW / 2 + (params.panX || 0) * outW, outH / 2 + (params.panY || 0) * outH);
+  ctx.rotate(rad);
+  ctx.scale(scale, scale);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  ctx.restore();
+}
+
+/**
+ * Draw crisp print-alignment guides on top of the interactive crop preview canvas
+ * (NOT baked into the exported texture).
+ */
+export function drawAlignmentGuides(ctx, outW, outH, guideType) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 210, 255, 0.72)';
+  ctx.lineWidth = Math.max(1.5, outW * 0.0025);
+  ctx.setLineDash([8, 6]);
+
+  if (guideType === 'disc') {
+    const cx = outW / 2;
+    const cy = outH / 2;
+    const rOut = Math.min(outW, outH) / 2 - 2;
+    // Outer 120mm trim circle
+    ctx.strokeStyle = 'rgba(255, 80, 190, 0.85)';
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Outer text-safe circle (~115mm)
+    ctx.strokeStyle = 'rgba(0, 210, 255, 0.75)';
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut * (115 / 120), 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 22.5mm printable hub ring + 15mm physical center hole
+    ctx.strokeStyle = 'rgba(255, 190, 60, 0.9)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut * (22.5 / 120), 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 80, 190, 0.95)';
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOut * (15 / 120), 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Center crosshair
+    drawCrosshair(ctx, cx, cy, 24, 'rgba(255, 220, 120, 0.95)');
+  } else if (guideType === 'tray-inside') {
+    // Safe margin
+    const m = Math.round(outW * 0.025);
+    ctx.strokeRect(m, m, outW - m * 2, outH - m * 2);
+
+    // Visible clear hinge strip on left (~262 / 3227 = 8.12% of width)
+    const hingeX = outW * (262 / 3227);
+    ctx.strokeStyle = 'rgba(255, 155, 40, 0.9)';
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(hingeX, 0);
+    ctx.lineTo(hingeX, outH);
+    ctx.stroke();
+
+    // Exact CD hub center: +0.48 units right of tray center on 13.66 wide -> u = 0.5 + 0.48/13.66 = 0.5351
+    const hubX = outW * (0.5 + 0.48 / 13.66);
+    const hubY = outH * 0.5;
+    const discR = outH * (12.0 / 11.75) * 0.5;
+    const hubR = discR * (15 / 120);
+
+    // Subtle CD outline
+    ctx.strokeStyle = 'rgba(230, 211, 163, 0.45)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(hubX, hubY, discR * 0.98, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Bright CD Spindle Hub Target Ring & Crosshair
+    ctx.strokeStyle = 'rgba(255, 190, 60, 0.95)';
+    ctx.lineWidth = Math.max(2, outW * 0.003);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(hubX, hubY, hubR, 0, Math.PI * 2);
+    ctx.stroke();
+    drawCrosshair(ctx, hubX, hubY, 34, 'rgba(255, 190, 60, 0.98)');
+
+    // Label
+    ctx.fillStyle = 'rgba(255, 200, 80, 0.95)';
+    ctx.font = `700 ${Math.max(12, Math.round(outW * 0.018))}px system-ui, sans-serif`;
+    ctx.fillText('CD HUB TARGET', hubX + hubR + 10, hubY + 5);
+  } else if (guideType === 'card-cd') {
+    const m = Math.round(outW * 0.04);
+    ctx.strokeRect(m, m, outW - m * 2, outH - m * 2);
+    const cx = outW * 0.5;
+    const cy = outH * 0.52;
+    const r = outW * 0.46;
+    ctx.strokeStyle = 'rgba(255, 190, 60, 0.85)';
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    drawCrosshair(ctx, cx, cy, 24, 'rgba(255, 190, 60, 0.95)');
+  } else {
+    // Standard safe margin + center crosshair
+    const mx = Math.round(outW * 0.035);
+    const my = Math.round(outH * 0.035);
+    ctx.strokeRect(mx, my, outW - mx * 2, outH - my * 2);
+    drawCrosshair(ctx, outW / 2, outH / 2, 22, 'rgba(230, 211, 163, 0.65)');
+  }
+
+  ctx.restore();
+}
+
+function drawCrosshair(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(x - r, y);
+  ctx.lineTo(x + r, y);
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x, y + r);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function loadImageFromUrl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+export function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = reject;
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(file);
+  });
+}

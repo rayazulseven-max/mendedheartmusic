@@ -244,7 +244,85 @@ select option { background: #141820; color: #eef1f6; }
   justify-content: center;
 }
 .upload-slot .slot-reset:hover { background: #ef4444; color: #fff; }
+.upload-slot .slot-adjust {
+  background: rgba(230, 211, 163, 0.14);
+  border: 1px solid rgba(230, 211, 163, 0.35);
+  color: var(--cream);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.upload-slot .slot-adjust:hover {
+  background: var(--cream);
+  color: #121418;
+}
 .upload-slot input[type="file"] { display: none; }
+
+/* Crop & Adjust Modal */
+.crop-modal {
+  max-width: 620px;
+}
+.crop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.crop-stage-wrap {
+  width: 100%;
+  height: 360px;
+  background: #090b0f;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+#crop-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  cursor: grab;
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.6);
+}
+#crop-canvas:active { cursor: grabbing; }
+.crop-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.crop-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.crop-slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.crop-slider-row label span {
+  color: var(--cream);
+  font-weight: 600;
+}
+.crop-slider-row input[type="range"] {
+  width: 100%;
+}
+.crop-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 
 .spread-banner {
   background: rgba(212, 168, 92, 0.10);
