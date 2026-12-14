@@ -48,6 +48,8 @@ export class ProofStudioScene {
     this.trayColor = 'clear'; // 'clear' | 'black' | 'white'
     this.caseFinish = 'crystal'; // 'crystal' | 'smoked' | 'frosted'
     this.usbFinish = 'matte-black'; // 'matte-black' | 'silver' | 'gold' | 'navy'
+    this.paperFinish = 'matte'; // 'matte' | 'glossy' | 'satin'
+    this.showGreetingDisc = true;
 
     this._curLid = 0;
     this._curLift = 0;
@@ -67,6 +69,9 @@ export class ProofStudioScene {
     this._buildJewelCase();
     this._buildUsbCase();
     this._buildBooklet();
+    this._buildGreetingCard();
+    this._buildBrochure();
+    this._buildBusinessCard();
 
     this.setConfig(this.config);
 
@@ -165,6 +170,18 @@ export class ProofStudioScene {
       'spineLeft',
       'spineRight',
       'usbFace',
+      'cardFront',
+      'cardBack',
+      'cardInLeft',
+      'cardInRight',
+      'broOutLeft',
+      'broOutCenter',
+      'broOutRight',
+      'broInLeft',
+      'broInCenter',
+      'broInRight',
+      'bizFront',
+      'bizBack',
     ];
     for (const k of keys) {
       this.materials[k] = new THREE.MeshStandardMaterial({
@@ -637,20 +654,177 @@ export class ProofStudioScene {
   }
 
   // =========================================================================
+  // 4. 5" x 7" GREETING CARD (with optional Inside CD Disc!)
+  // =========================================================================
+  _buildGreetingCard() {
+    // 5" x 7" folded -> 10.0 x 14.0 units per panel (1 unit = 0.5 in, crisp scale)
+    const PW = 10.0;
+    const PH = 14.0;
+    const PT = 0.055;
+
+    this.greetingGroup = new THREE.Group();
+    this.greetingGroup.visible = false;
+    this.scene.add(this.greetingGroup);
+
+    const makeCardLeaf = (outMat, inMat) => {
+      const g = new THREE.Group();
+      const outM = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), outMat);
+      outM.position.z = PT / 2;
+      const inM = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), inMat);
+      inM.position.z = -PT / 2;
+      inM.rotation.y = Math.PI;
+      const edge = new THREE.Mesh(
+        new THREE.BoxGeometry(PW, PH, PT * 0.92),
+        new THREE.MeshStandardMaterial({ color: 0xeae6df, roughness: 0.8 })
+      );
+      g.add(edge, outM, inM);
+      return g;
+    };
+
+    // Left panel: Back (facing +Z when flat outside) / Inside Right (facing -Z)
+    // Wait: standard greeting card folded opens from right to left like a book:
+    // Outside spread (flat, facing +Z): Left = Back Cover, Right = Front Cover
+    // Inside spread (flat, facing -Z): Left (behind Front) = Inside Left, Right (behind Back) = Inside Right
+    // Let's orient the open card facing +Z (Inside Left on -X, Inside Right on +X) so when closed,
+    // Front Cover faces +Z!
+    // Right stationary base: Inside Right (+Z), Back Cover (-Z)
+    this.cardBase = makeCardLeaf(this.materials.cardInRight, this.materials.cardBack);
+    this.cardBase.position.x = PW / 2;
+    this.greetingGroup.add(this.cardBase);
+
+    // Optional CD Disc seated on Inside Right panel (center of right panel x = PW/2, y = 0)
+    this.cardDiscGroup = new THREE.Group();
+    this.cardDiscGroup.position.set(PW / 2, -0.3, 0.08);
+    // Small clear foam spider hub dot
+    const spiderDot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.65, 0.14, 24),
+      this.trayMat
+    );
+    spiderDot.rotation.x = Math.PI / 2;
+    spiderDot.position.set(PW / 2, -0.3, 0.05);
+    this.cardSpiderDot = spiderDot;
+    this.greetingGroup.add(spiderDot);
+
+    // 120mm CD = 4.72" -> at 2 units/inch, diameter = 9.45 units (fits right inside 10-unit 5" panel!)
+    const cdFront = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 9.2), this.materials.discFace);
+    cdFront.position.z = 0.03;
+    const cdBack = new THREE.Mesh(
+      new THREE.RingGeometry(0.58, 4.58, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd0d8e8,
+        metalness: 0.92,
+        roughness: 0.14,
+        iridescence: 1.0,
+        clearcoat: 1.0,
+      })
+    );
+    cdBack.rotation.y = Math.PI;
+    cdBack.position.z = -0.03;
+    this.cardDiscGroup.add(cdFront, cdBack);
+    this.greetingGroup.add(this.cardDiscGroup);
+
+    // Hinged Front Cover flap pivoted at spine x = 0:
+    // When closed (rot.y = +PI), Front Cover faces +Z and Inside Left faces -Z (toward Inside Right).
+    // When open flat (rot.y = 0), Inside Left faces +Z and Front Cover faces -Z!
+    this.cardLidPivot = new THREE.Group();
+    const frontLeaf = makeCardLeaf(this.materials.cardInLeft, this.materials.cardFront);
+    frontLeaf.position.x = -PW / 2;
+    this.cardLidPivot.add(frontLeaf);
+    this.greetingGroup.add(this.cardLidPivot);
+  }
+
+  // =========================================================================
+  // 5. 8.5" x 11" TRI-FOLD BROCHURE (3 vertical panels: 3.67" x 8.5" each)
+  // =========================================================================
+  _buildBrochure() {
+    // 11" wide x 8.5" tall -> each panel 7.33 x 17.0 units (2 units per inch)
+    const PW = 7.33;
+    const PH = 17.0;
+    const PT = 0.035;
+
+    this.brochureGroup = new THREE.Group();
+    this.brochureGroup.visible = false;
+    this.scene.add(this.brochureGroup);
+
+    const makePanel = (frontMat, backMat, w) => {
+      const g = new THREE.Group();
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(w, PH), frontMat);
+      f.position.z = PT / 2;
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(w, PH), backMat);
+      b.position.z = -PT / 2;
+      b.rotation.y = Math.PI;
+      g.add(f, b);
+      return g;
+    };
+
+    // Center panel: Outside Back (+Z) / Inside Center (-Z)
+    const broCenter = makePanel(this.materials.broOutCenter, this.materials.broInCenter, PW);
+    this.brochureGroup.add(broCenter);
+
+    // Left tuck flap (slightly narrower so it tucks cleanly inside tri-fold): Outside Left (+Z) / Inside Right (-Z)
+    this.broLeftPivot = new THREE.Group();
+    this.broLeftPivot.position.x = -PW / 2;
+    const broLeft = makePanel(this.materials.broOutLeft, this.materials.broInRight, PW * 0.985);
+    broLeft.position.x = -(PW * 0.985) / 2;
+    this.broLeftPivot.add(broLeft);
+    this.brochureGroup.add(this.broLeftPivot);
+
+    // Right front cover panel: Outside Right Cover (+Z) / Inside Left (-Z)
+    this.broRightPivot = new THREE.Group();
+    this.broRightPivot.position.x = PW / 2;
+    const broRight = makePanel(this.materials.broOutRight, this.materials.broInLeft, PW);
+    broRight.position.x = PW / 2;
+    this.broRightPivot.add(broRight);
+    this.brochureGroup.add(this.broRightPivot);
+  }
+
+  // =========================================================================
+  // 6. 2" x 3.5" HORIZONTAL BUSINESS CARD
+  // =========================================================================
+  _buildBusinessCard() {
+    const W = 14.0;
+    const H = 8.0;
+    const T = 0.14;
+
+    this.bizCardGroup = new THREE.Group();
+    this.bizCardGroup.visible = false;
+    this.scene.add(this.bizCardGroup);
+
+    const core = new THREE.Mesh(
+      new THREE.BoxGeometry(W, H, T),
+      new THREE.MeshStandardMaterial({ color: 0xdedad2, roughness: 0.75 })
+    );
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.materials.bizFront);
+    front.position.z = T / 2 + 0.005;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.materials.bizBack);
+    back.position.z = -T / 2 - 0.005;
+    back.rotation.y = Math.PI;
+    this.bizCardGroup.add(core, front, back);
+  }
+
+  // =========================================================================
   // PUBLIC CONTROLS & CUSTOMIZATIONS
   // =========================================================================
   setConfig(cfg) {
     this.config = cfg;
-    const isUsb = cfg === 'usb-case';
-    if (isUsb && this.viewMode === 'booklet') {
+    const isJewel = cfg.startsWith('jewel-');
+    if (!isJewel && this.viewMode === 'booklet') {
       this.viewMode = 'case';
     }
     this._syncVisibility();
-    this.flyTo(this.viewMode === 'booklet' ? [0, 2, cfg === 'jewel-6' ? 42 : 30] : [0, 1.5, 25]);
+    if (cfg === 'brochure') {
+      this.flyTo([0, 1.5, 38], [0, 0, 0]);
+    } else if (cfg === 'greeting-card') {
+      this.flyTo([2.5, 1.5, 29], [2.5, 0, 0]);
+    } else if (cfg === 'business-card') {
+      this.flyTo([0, 1.0, 22], [0, 0, 0]);
+    } else {
+      this.flyTo(this.viewMode === 'booklet' ? [0, 2, cfg === 'jewel-6' ? 42 : 30] : [0, 1.5, 25]);
+    }
   }
 
   setViewMode(mode) {
-    if (this.config === 'usb-case' && mode === 'booklet') return;
+    if (!this.config.startsWith('jewel-') && mode === 'booklet') return;
     this.viewMode = mode;
     this._syncVisibility();
     if (mode === 'booklet') {
@@ -662,14 +836,38 @@ export class ProofStudioScene {
   }
 
   _syncVisibility() {
-    const isUsb = this.config === 'usb-case';
-    this.jewelGroup.visible = this.viewMode === 'case' && !isUsb;
-    this.usbCaseGroup.visible = this.viewMode === 'case' && isUsb;
-    this.bookletRoot.visible = this.viewMode === 'booklet' && !isUsb;
+    const isJewel = this.config.startsWith('jewel-');
+    this.jewelGroup.visible = this.viewMode === 'case' && isJewel;
+    this.bookletRoot.visible = this.viewMode === 'booklet' && isJewel;
+    this.usbCaseGroup.visible = this.config === 'usb-case';
+    this.greetingGroup.visible = this.config === 'greeting-card';
+    this.brochureGroup.visible = this.config === 'brochure';
+    this.bizCardGroup.visible = this.config === 'business-card';
 
     this.booklet2.visible = this.config === 'jewel-2';
     this.booklet4.visible = this.config === 'jewel-4';
     this.booklet6.visible = this.config === 'jewel-6';
+
+    this.cardDiscGroup.visible = this.showGreetingDisc;
+    this.cardSpiderDot.visible = this.showGreetingDisc;
+  }
+
+  setPaperFinish(finish) {
+    this.paperFinish = finish;
+    const rough = finish === 'glossy' ? 0.16 : finish === 'satin' ? 0.36 : 0.68;
+    const metal = finish === 'glossy' ? 0.08 : 0.02;
+    for (const [k, m] of Object.entries(this.materials)) {
+      if (k === 'discFace') continue;
+      m.roughness = rough;
+      m.metalness = metal;
+      m.needsUpdate = true;
+    }
+  }
+
+  setShowGreetingDisc(show) {
+    this.showGreetingDisc = show;
+    this.cardDiscGroup.visible = show;
+    this.cardSpiderDot.visible = show;
   }
 
   setTrayColor(color) {
@@ -798,6 +996,27 @@ export class ProofStudioScene {
       this.b6RightPivot.position.z = -f3Phase * 0.12;
     } else if (this.config === 'jewel-2') {
       this.booklet2.rotation.y = this.foldAmount * Math.PI;
+    } else if (this.config === 'greeting-card') {
+      // lidOpen opens card from closed (PI - 0.03) to open (~0.28 rad), or foldAmount overrides if dragged
+      const targetAngle = this.lidOpen ? 0.25 : Math.PI - 0.04;
+      this.cardLidPivot.rotation.y += (targetAngle - this.cardLidPivot.rotation.y) * 0.09;
+      this.cardLidPivot.position.z = (this.cardLidPivot.rotation.y / Math.PI) * 0.16;
+      // Optional CD lift inside greeting card
+      this.cardDiscGroup.position.x = 5.0 + this._curLift * 3.2;
+      this.cardDiscGroup.position.y = -0.3 + this._curLift * 0.8;
+      this.cardDiscGroup.position.z = 0.08 + this._curLift * 5.2;
+      if (this.mediaSpinning) this.cardDiscGroup.rotation.z -= 0.015;
+    } else if (this.config === 'brochure') {
+      const f1 = Math.min(1.0, this.foldAmount * 1.35);
+      const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
+      this.broLeftPivot.rotation.y = -f1 * (Math.PI - 0.05);
+      this.broRightPivot.rotation.y = f3 * (Math.PI - 0.03);
+      this.broLeftPivot.position.z = -f1 * 0.05;
+      this.broRightPivot.position.z = -f3 * 0.12;
+    } else if (this.config === 'business-card') {
+      if (this.mediaSpinning) {
+        this.bizCardGroup.rotation.y += 0.012;
+      }
     }
 
     // Smooth camera flyTo

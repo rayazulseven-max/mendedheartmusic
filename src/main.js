@@ -8,6 +8,9 @@ const CONFIG_LABELS = {
   'jewel-4': '4-Panel CD Jewel Case',
   'jewel-6': '6-Panel Roll-Fold CD Jewel Case',
   'usb-case': 'USB Presentation Case',
+  'greeting-card': '5" × 7" Greeting Card',
+  brochure: '8.5" × 11" Tri-Fold Brochure',
+  'business-card': '2" × 3.5" Horizontal Business Card',
 };
 
 // Slot definitions per packaging configuration
@@ -52,6 +55,25 @@ const SLOTS_BY_CONFIG = {
     { key: 'insideFront', name: 'Inside Lid Card', hint: 'Pocket insert inside left lid' },
     { key: 'usbFace', name: 'USB Drive Imprint', hint: 'Wide 2.2:1 drive body artwork' },
   ],
+  'greeting-card': [
+    { key: 'cardFront', name: 'Front Cover (5"×7")', hint: 'Outside right half' },
+    { key: 'cardBack', name: 'Back Cover (5"×7")', hint: 'Outside left half' },
+    { key: 'cardInLeft', name: 'Inside Left (5"×7")', hint: 'Inside spread left' },
+    { key: 'cardInRight', name: 'Inside Right (5"×7")', hint: 'Inside spread right / CD side' },
+    { key: 'discFace', name: 'Inside CD Disc Face', hint: 'Optional 120mm CD inside card' },
+  ],
+  brochure: [
+    { key: 'broOutRight', name: 'Front Cover (Outside Right)', hint: '3.67" × 8.5" panel' },
+    { key: 'broOutCenter', name: 'Back Panel (Outside Center)', hint: '3.67" × 8.5" panel' },
+    { key: 'broOutLeft', name: 'Inside Flap (Outside Left)', hint: '3.67" × 8.5" panel' },
+    { key: 'broInLeft', name: 'Inside Left (Panel 1)', hint: '3.67" × 8.5" panel' },
+    { key: 'broInCenter', name: 'Inside Center (Panel 2)', hint: '3.67" × 8.5" panel' },
+    { key: 'broInRight', name: 'Inside Right (Panel 3)', hint: '3.67" × 8.5" panel' },
+  ],
+  'business-card': [
+    { key: 'bizFront', name: 'Business Card Front', hint: '3.5" × 2" horizontal' },
+    { key: 'bizBack', name: 'Business Card Back', hint: '3.5" × 2" horizontal' },
+  ],
 };
 
 // --- App State ---
@@ -64,6 +86,8 @@ const state = {
   trayColor: 'clear',
   caseFinish: 'crystal',
   usbFinish: 'matte-black',
+  paperFinish: 'matte',
+  showGreetingDisc: true,
   backdrop: 'dark',
   textures: { ...defaultTextures },
   customUploaded: {}, // tracks which slots have custom user uploads
@@ -150,11 +174,40 @@ function renderUploadSlots() {
   spreadWrap.innerHTML = '';
   listEl.innerHTML = '';
 
-  // Smart Spread Auto-Slicer for 4-panel and 6-panel booklets
-  if (state.config === 'jewel-4' || state.config === 'jewel-6') {
-    const count = state.config === 'jewel-4' ? 2 : 3;
-    const outKeys = state.config === 'jewel-4' ? ['bookletBack', 'front'] : ['rollFlapOut', 'bookletBack', 'front'];
-    const inKeys = state.config === 'jewel-4' ? ['insideFront', 'insideBack'] : ['insideFront', 'insideBack', 'rollFlapIn'];
+  // Smart Spread Auto-Slicer for 4-panel, 6-panel, Greeting Card (2-panel), and Tri-Fold Brochure (3-panel)
+  const spreadDefs = {
+    'jewel-4': {
+      count: 2,
+      outKeys: ['bookletBack', 'front'],
+      inKeys: ['insideFront', 'insideBack'],
+      outHint: 'Slices into Back (F1) + Front (F2)',
+      inHint: 'Slices into Inside Left + Right',
+    },
+    'jewel-6': {
+      count: 3,
+      outKeys: ['rollFlapOut', 'bookletBack', 'front'],
+      inKeys: ['insideFront', 'insideBack', 'rollFlapIn'],
+      outHint: 'Slices into F1 + F2 + F3',
+      inHint: 'Slices into I1 + I2 + I3',
+    },
+    'greeting-card': {
+      count: 2,
+      outKeys: ['cardBack', 'cardFront'],
+      inKeys: ['cardInLeft', 'cardInRight'],
+      outHint: 'Slices 10"×7" Outside into Back + Front',
+      inHint: 'Slices 10"×7" Inside into Left + Right',
+    },
+    brochure: {
+      count: 3,
+      outKeys: ['broOutLeft', 'broOutCenter', 'broOutRight'],
+      inKeys: ['broInLeft', 'broInCenter', 'broInRight'],
+      outHint: 'Slices 11"×8.5" Front into Flap + Back + Cover',
+      inHint: 'Slices 11"×8.5" Back into Inside 1 + 2 + 3',
+    },
+  };
+
+  if (spreadDefs[state.config]) {
+    const { count, outKeys, inKeys, outHint, inHint } = spreadDefs[state.config];
 
     const banner = document.createElement('div');
     banner.className = 'spread-banner';
@@ -195,20 +248,8 @@ function renderUploadSlots() {
       return slot;
     };
 
-    spreadWrap.appendChild(
-      makeSpreadBtn(
-        `Auto-Split Outside Spread (${count} panels)`,
-        state.config === 'jewel-4' ? 'Slices into Back (F1) + Front (F2)' : 'Slices into F1 + F2 + F3',
-        outKeys
-      )
-    );
-    spreadWrap.appendChild(
-      makeSpreadBtn(
-        `Auto-Split Inside Spread (${count} panels)`,
-        state.config === 'jewel-4' ? 'Slices into Inside Left + Right' : 'Slices into I1 + I2 + I3',
-        inKeys
-      )
-    );
+    spreadWrap.appendChild(makeSpreadBtn(`Auto-Split Outside Spread (${count} panels)`, outHint, outKeys));
+    spreadWrap.appendChild(makeSpreadBtn(`Auto-Split Inside Spread (${count} panels)`, inHint, inKeys));
   }
 
   // Individual Panel Slots
@@ -270,31 +311,50 @@ function renderUploadSlots() {
 
 // --- Sync Header & Controls ---
 function syncUI() {
+  const isJewel = state.config.startsWith('jewel-');
   const isUsb = state.config === 'usb-case';
+  const isGreeting = state.config === 'greeting-card';
+  const isBrochure = state.config === 'brochure';
+  const isBiz = state.config === 'business-card';
+  const isPrint = isGreeting || isBrochure || isBiz;
+
   document.getElementById('sidebar-brand').textContent = state.brand;
   document.getElementById('stage-brand').innerHTML = `${state.brand} &bull; 3D PROOF`;
   document.getElementById('stage-title').textContent = state.projectTitle || 'UNTITLED PROJECT';
   document.getElementById('stage-sub').innerHTML = `${state.artistName || 'Client'} &bull; ${CONFIG_LABELS[state.config]}`;
 
-  document.getElementById('jewel-custom-opts').classList.toggle('hidden', isUsb);
+  document.getElementById('jewel-custom-opts').classList.toggle('hidden', !isJewel);
   document.getElementById('usb-custom-opts').classList.toggle('hidden', !isUsb);
+  document.getElementById('print-custom-opts').classList.toggle('hidden', !isPrint);
+  document.getElementById('greeting-disc-opt').classList.toggle('hidden', !isGreeting);
 
-  // HUD labels & mode buttons
-  document.getElementById('btn-mode-case').textContent = isUsb ? 'USB Case' : 'Jewel Case';
-  document.getElementById('btn-mode-booklet').classList.toggle('hidden', isUsb);
-  document.getElementById('mode-divider').classList.toggle('hidden', isUsb);
-  document.getElementById('btn-spine-r').classList.toggle('hidden', isUsb);
-  document.getElementById('btn-lift').textContent = studio.mediaLifted
-    ? (isUsb ? 'Seat USB' : 'Seat CD')
-    : (isUsb ? 'Lift USB' : 'Lift CD');
-  document.getElementById('btn-spin').textContent = isUsb ? 'Spin USB' : 'Spin CD';
+  // HUD mode buttons
+  document.getElementById('btn-mode-case').classList.toggle('hidden', !isJewel);
+  document.getElementById('btn-mode-booklet').classList.toggle('hidden', !isJewel);
+  document.getElementById('mode-divider').classList.toggle('hidden', !isJewel);
 
-  if (isUsb) {
-    document.getElementById('btn-mode-case').classList.add('active');
-    document.getElementById('btn-mode-booklet').classList.remove('active');
+  // Show fold controls for Brochure directly; show case/card controls otherwise
+  if (isBrochure) {
+    document.getElementById('case-controls').classList.add('hidden');
+    document.getElementById('booklet-controls').classList.remove('hidden');
+  } else if (!isJewel || studio.viewMode === 'case') {
     document.getElementById('case-controls').classList.remove('hidden');
     document.getElementById('booklet-controls').classList.add('hidden');
   }
+
+  // Spine & Lid / Lift buttons per mode
+  document.getElementById('btn-spine-l').classList.toggle('hidden', isGreeting || isBiz);
+  document.getElementById('btn-spine-r').classList.toggle('hidden', !isJewel);
+  document.getElementById('btn-lid').classList.toggle('hidden', isBiz);
+  document.getElementById('btn-lid').textContent = studio.lidOpen
+    ? (isGreeting ? 'Close Card' : 'Close Lid')
+    : (isGreeting ? 'Open Card' : 'Open Lid');
+  document.getElementById('btn-lift').classList.toggle('hidden', isBiz || (isGreeting && !state.showGreetingDisc));
+  document.getElementById('btn-lift').textContent = studio.mediaLifted
+    ? (isUsb ? 'Seat USB' : 'Seat CD')
+    : (isUsb ? 'Lift USB' : 'Lift CD');
+  document.getElementById('btn-spin').classList.toggle('hidden', isGreeting && !state.showGreetingDisc);
+  document.getElementById('btn-spin').textContent = isUsb ? 'Spin USB' : (isBiz ? 'Spin Card' : 'Spin CD');
 
   renderUploadSlots();
 }
@@ -355,6 +415,23 @@ document.querySelectorAll('#usb-pills .pill').forEach((p) => {
     p.classList.add('active');
     state.usbFinish = p.dataset.usb;
     studio.setUsbFinish(state.usbFinish);
+  };
+});
+document.querySelectorAll('#paper-pills .pill').forEach((p) => {
+  p.onclick = () => {
+    document.querySelectorAll('#paper-pills .pill').forEach((x) => x.classList.remove('active'));
+    p.classList.add('active');
+    state.paperFinish = p.dataset.paper;
+    studio.setPaperFinish(state.paperFinish);
+  };
+});
+document.querySelectorAll('#gdisc-pills .pill').forEach((p) => {
+  p.onclick = () => {
+    document.querySelectorAll('#gdisc-pills .pill').forEach((x) => x.classList.remove('active'));
+    p.classList.add('active');
+    state.showGreetingDisc = p.dataset.gdisc === 'yes';
+    studio.setShowGreetingDisc(state.showGreetingDisc);
+    syncUI();
   };
 });
 document.querySelectorAll('#bg-pills .pill').forEach((p) => {
@@ -428,8 +505,8 @@ btnSpin.onclick = () => {
   btnSpin.classList.toggle('active', studio.mediaSpinning);
 };
 
-document.getElementById('btn-bk-out').onclick = () => studio.flyTo([0, 1.5, state.config === 'jewel-6' ? 42 : 32]);
-document.getElementById('btn-bk-in').onclick = () => studio.flyTo([0, 1.5, state.config === 'jewel-6' ? -42 : -32]);
+document.getElementById('btn-bk-out').onclick = () => studio.flyTo([0, 1.5, (state.config === 'jewel-6' || state.config === 'brochure') ? 40 : 32]);
+document.getElementById('btn-bk-in').onclick = () => studio.flyTo([0, 1.5, (state.config === 'jewel-6' || state.config === 'brochure') ? -40 : -32]);
 
 const foldSlider = document.getElementById('fold-slider');
 const foldPct = document.getElementById('fold-pct');

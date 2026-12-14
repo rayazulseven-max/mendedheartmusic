@@ -19,7 +19,7 @@
       <div class="sidebar-scroll">
         <!-- 1. Packaging Configuration -->
         <div>
-          <div class="section-title">1. Case Configuration</div>
+          <div class="section-title">1. Template &amp; Product</div>
           <div class="config-grid" id="config-grid">
             <button class="config-btn" data-cfg="jewel-2">
               <span class="c-title">2-Panel Jewel</span>
@@ -36,6 +36,18 @@
             <button class="config-btn" data-cfg="usb-case">
               <span class="c-title">USB Case</span>
               <span class="c-sub">Foam tray + USB drive</span>
+            </button>
+            <button class="config-btn" data-cfg="greeting-card">
+              <span class="c-title">5&quot;×7&quot; Card</span>
+              <span class="c-sub">Greeting + opt. CD</span>
+            </button>
+            <button class="config-btn" data-cfg="brochure">
+              <span class="c-title">8.5&quot;×11&quot; Tri-Fold</span>
+              <span class="c-sub">6-panel brochure</span>
+            </button>
+            <button class="config-btn" data-cfg="business-card" style="grid-column: span 2;">
+              <span class="c-title">2&quot;×3.5&quot; Business Card (Horizontal)</span>
+              <span class="c-sub">Double-sided front &amp; back print proof</span>
             </button>
           </div>
         </div>
@@ -92,6 +104,24 @@
                 <button class="pill" data-usb="silver">Silver</button>
                 <button class="pill" data-usb="gold">Gold</button>
                 <button class="pill" data-usb="navy">Navy</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="print-custom-opts" class="hidden">
+            <div class="field-row">
+              <label>Paper Stock Finish</label>
+              <div class="pill-group" id="paper-pills">
+                <button class="pill active" data-paper="matte">Matte</button>
+                <button class="pill" data-paper="satin">Satin</button>
+                <button class="pill" data-paper="glossy">Glossy</button>
+              </div>
+            </div>
+            <div class="field-row hidden" id="greeting-disc-opt">
+              <label>Inside CD Disc Preview</label>
+              <div class="pill-group" id="gdisc-pills">
+                <button class="pill active" data-gdisc="yes">Include CD</button>
+                <button class="pill" data-gdisc="no">Card Only</button>
               </div>
             </div>
           </div>

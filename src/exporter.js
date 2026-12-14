@@ -14,6 +14,8 @@ export function generateClientProofHtml(state) {
     trayColor: state.trayColor,
     caseFinish: state.caseFinish,
     usbFinish: state.usbFinish,
+    paperFinish: state.paperFinish || 'matte',
+    showGreetingDisc: state.showGreetingDisc !== false,
     backdrop: state.backdrop,
     textures: state.textures,
   });
@@ -25,12 +27,19 @@ export function generateClientProofHtml(state) {
   };
   const bgCss = bgMap[state.backdrop] || bgMap.dark;
   const isLight = state.backdrop === 'light';
+  const isJewel = state.config.startsWith('jewel-');
   const isUsb = state.config === 'usb-case';
+  const isGreeting = state.config === 'greeting-card';
+  const isBrochure = state.config === 'brochure';
+  const isBiz = state.config === 'business-card';
   const configLabel = {
     'jewel-2': '2-Panel CD Jewel Case',
     'jewel-4': '4-Panel CD Jewel Case',
     'jewel-6': '6-Panel Roll-Fold CD Jewel Case',
     'usb-case': 'USB Presentation Case',
+    'greeting-card': '5" × 7" Greeting Card',
+    brochure: '8.5" × 11" Tri-Fold Brochure',
+    'business-card': '2" × 3.5" Horizontal Business Card',
   }[state.config] || '3D Packaging Proof';
 
   return `<!DOCTYPE html>
@@ -94,23 +103,28 @@ export function generateClientProofHtml(state) {
 </header>
 <div class="hint">Drag to rotate &bull; Scroll to zoom &bull; Right-drag to pan</div>
 <div class="hud">
-  ${isUsb ? '' : '<button id="btn-case" class="active">Jewel Case</button><button id="btn-booklet">Insert / Booklet</button><div class="divider"></div>'}
+  ${isJewel ? '<button id="btn-case" class="active">Jewel Case</button><button id="btn-booklet">Insert / Booklet</button><div class="divider"></div>' : ''}
+  ${isBrochure ? `
+  <div id="bk-ctrls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <button id="btn-bk-out">Outside</button>
+    <button id="btn-bk-in">Inside</button>
+    <div class="slider-wrap"><span>Fold</span><input id="fold-slider" type="range" min="0" max="100" value="0" /><span id="fold-pct">Flat</span></div>
+  </div>` : `
   <div id="case-ctrls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <button id="btn-front">Front</button>
     <button id="btn-back">Back</button>
-    <button id="btn-spine-l">Left Spine</button>
-    ${isUsb ? '' : '<button id="btn-spine-r">Right Spine</button>'}
-    <div class="divider"></div>
-    <button id="btn-lid">Open Lid</button>
-    <button id="btn-lift">${isUsb ? 'Lift USB' : 'Lift CD'}</button>
-    <button id="btn-spin">${isUsb ? 'Spin USB' : 'Spin CD'}</button>
-  </div>
-  ${isUsb ? '' : `
+    ${(isJewel || isUsb) ? '<button id="btn-spine-l">Left Spine</button>' : ''}
+    ${isJewel ? '<button id="btn-spine-r">Right Spine</button>' : ''}
+    ${!isBiz ? '<div class="divider"></div><button id="btn-lid">' + (isGreeting ? 'Open Card' : 'Open Lid') + '</button>' : ''}
+    ${(isJewel || isUsb || (isGreeting && state.showGreetingDisc !== false)) ? '<button id="btn-lift">' + (isUsb ? 'Lift USB' : 'Lift CD') + '</button>' : ''}
+    ${(isJewel || isUsb || isBiz || (isGreeting && state.showGreetingDisc !== false)) ? '<button id="btn-spin">' + (isUsb ? 'Spin USB' : (isBiz ? 'Spin Card' : 'Spin CD')) + '</button>' : ''}
+  </div>`}
+  ${isJewel ? `
   <div id="bk-ctrls" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <button id="btn-bk-out">Outside</button>
     <button id="btn-bk-in">Inside</button>
     <div class="slider-wrap"><span>Fold</span><input id="fold-slider" type="range" min="0" max="100" value="0" /><span id="fold-pct">Flat</span></div>
-  </div>`}
+  </div>` : ''}
 </div>
 
 <script type="importmap">
@@ -151,7 +165,8 @@ const rim = new THREE.DirectionalLight(0xffe1b0, 1.15); rim.position.set(4, 10, 
 
 const loader = new THREE.TextureLoader();
 const loadTex = (u) => { const t = loader.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
-const paper = (u) => new THREE.MeshStandardMaterial({ map: loadTex(u), roughness: 0.58, metalness: 0.02 });
+const paperRough = DATA.paperFinish === 'glossy' ? 0.16 : (DATA.paperFinish === 'satin' ? 0.36 : 0.65);
+const paper = (u) => new THREE.MeshStandardMaterial({ map: loadTex(u), roughness: paperRough, metalness: DATA.paperFinish === 'glossy' ? 0.08 : 0.02 });
 
 const finishCfg = {
   crystal: { color: 0xffffff, opacity: 0.20, rough: 0.08 },
@@ -166,7 +181,12 @@ const trayMat = DATA.trayColor === 'clear'
   ? new THREE.MeshPhysicalMaterial({ color: 0xd8e2ee, transparent: true, opacity: 0.34, roughness: 0.18, clearcoat: 0.85 })
   : new THREE.MeshPhysicalMaterial({ color: DATA.trayColor === 'white' ? 0xeef0f4 : 0x16181d, roughness: 0.42 });
 
+const isJewel = DATA.config.startsWith('jewel-');
 const isUsb = DATA.config === 'usb-case';
+const isGreeting = DATA.config === 'greeting-card';
+const isBrochure = DATA.config === 'brochure';
+const isBiz = DATA.config === 'business-card';
+
 let lidOpen = false, lifted = false, spinning = false, foldAmt = 0, curLid = 0, curLift = 0;
 let camT = null, ctrlT = null;
 const flyTo = (p, l=[0,0,0]) => { camT = new THREE.Vector3(...p); ctrlT = new THREE.Vector3(...l); };
@@ -175,14 +195,34 @@ controls.addEventListener('start', () => { camT = null; ctrlT = null; });
 const jewelGroup = new THREE.Group();
 const usbGroup = new THREE.Group();
 const bookletRoot = new THREE.Group();
-scene.add(jewelGroup, usbGroup, bookletRoot);
+const greetingGroup = new THREE.Group();
+const brochureGroup = new THREE.Group();
+const bizGroup = new THREE.Group();
+scene.add(jewelGroup, usbGroup, bookletRoot, greetingGroup, brochureGroup, bizGroup);
 
-let jewelLidPivot = new THREE.Group(), usbLidPivot = new THREE.Group();
-let discGroup = new THREE.Group(), usbDriveGroup = new THREE.Group();
-let b2, b4RightPivot, b6LeftPivot, b6RightPivot;
+let jewelLidPivot = new THREE.Group(), usbLidPivot = new THREE.Group(), cardLidPivot = new THREE.Group();
+let discGroup = new THREE.Group(), usbDriveGroup = new THREE.Group(), cardDiscGroup = new THREE.Group();
+let b2, b4RightPivot, b6LeftPivot, b6RightPivot, broLeftPivot, broRightPivot;
 const HUB_X = 0.48;
 
-if (!isUsb) {
+function makeDiscMesh(diam) {
+  const g = new THREE.Group();
+  const discMat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.05, roughness: 0.32, metalness: 0.12 });
+  const dImg = new Image(); dImg.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 1024; const ctx = c.getContext('2d');
+    const s = Math.min(dImg.width, dImg.height);
+    ctx.beginPath(); ctx.arc(512,512,510,0,Math.PI*2); ctx.clip();
+    ctx.drawImage(dImg, (dImg.width-s)/2, (dImg.height-s)/2, s, s, 0, 0, 1024, 1024);
+    ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(512,512,512*(15/120),0,Math.PI*2); ctx.fill();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; discMat.map = tx; discMat.needsUpdate = true;
+  }; dImg.src = DATA.textures.discFace;
+  const df = new THREE.Mesh(new THREE.PlaneGeometry(diam, diam), discMat); df.position.z = 0.025; g.add(df);
+  const db = new THREE.Mesh(new THREE.RingGeometry(diam*0.0625, diam*0.498, 64), new THREE.MeshPhysicalMaterial({ color: 0xd0d8e8, metalness: 0.92, roughness: 0.14, iridescence: 1.0, clearcoat: 1.0 }));
+  db.rotation.y = Math.PI; db.position.z = -0.025; g.add(db);
+  return g;
+}
+
+if (isJewel) {
   const CW = 14.2, CH = 12.5, CD = 1.0, TW = 13.66, TH = 11.75;
   const backArt = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), paper(DATA.textures.trayBack));
   backArt.position.z = -CD/2 + 0.06; backArt.rotation.y = Math.PI; jewelGroup.add(backArt);
@@ -260,7 +300,7 @@ if (!isUsb) {
     const r = leaf(DATA.textures.front, DATA.textures.insideFront); r.position.x = 6; b6RightPivot.add(r);
     bookletRoot.add(c, b6LeftPivot, b6RightPivot);
   }
-} else {
+} else if (isUsb) {
   const W = 13.6, H = 12.6, D = 1.5;
   const shell = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.55 });
   const foam = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.92 });
@@ -287,20 +327,63 @@ if (!isUsb) {
   const fa = new THREE.Mesh(new THREE.PlaneGeometry(W-0.25, H-0.25), paper(DATA.textures.front)); fa.position.set(W/2, 0, D*0.145); usbLidPivot.add(fa);
   const ia = new THREE.Mesh(new THREE.PlaneGeometry(W-0.8, H-0.8), paper(DATA.textures.insideFront)); ia.position.set(W/2, 0, -D*0.15); ia.rotation.y = Math.PI; usbLidPivot.add(ia);
   usbGroup.add(usbLidPivot);
+} else if (isGreeting) {
+  camera.position.set(2.5, 1.5, 29);
+  controls.target.set(2.5, 0, 0);
+  const PW = 10, PH = 14, PT = 0.055;
+  const leaf = (oU, iU) => {
+    const g = new THREE.Group();
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), paper(oU)); o.position.z = PT/2;
+    const i = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), paper(iU)); i.position.z = -PT/2; i.rotation.y = Math.PI;
+    const e = new THREE.Mesh(new THREE.BoxGeometry(PW, PH, PT*0.92), new THREE.MeshStandardMaterial({ color: 0xeae6df, roughness: 0.8 }));
+    g.add(e, o, i); return g;
+  };
+  const base = leaf(DATA.textures.cardInRight, DATA.textures.cardBack); base.position.x = PW/2; greetingGroup.add(base);
+  if (DATA.showGreetingDisc) {
+    cardDiscGroup = makeDiscMesh(9.2);
+    cardDiscGroup.position.set(PW/2, -0.3, 0.08);
+    greetingGroup.add(cardDiscGroup);
+  }
+  const fl = leaf(DATA.textures.cardInLeft, DATA.textures.cardFront); fl.position.x = -PW/2;
+  cardLidPivot.add(fl);
+  cardLidPivot.rotation.y = Math.PI - 0.04;
+  greetingGroup.add(cardLidPivot);
+} else if (isBrochure) {
+  camera.position.set(0, 1.5, 38);
+  const PW = 7.33, PH = 17.0, PT = 0.035;
+  const leaf = (fU, bU, w=PW) => {
+    const g = new THREE.Group();
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(w, PH), paper(fU)); a.position.z = PT/2;
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, PH), paper(bU)); b.position.z = -PT/2; b.rotation.y = Math.PI;
+    g.add(a, b); return g;
+  };
+  brochureGroup.add(leaf(DATA.textures.broOutCenter, DATA.textures.broInCenter));
+  broLeftPivot = new THREE.Group(); broLeftPivot.position.x = -PW/2;
+  const bl = leaf(DATA.textures.broOutLeft, DATA.textures.broInRight, PW*0.985); bl.position.x = -(PW*0.985)/2; broLeftPivot.add(bl);
+  broRightPivot = new THREE.Group(); broRightPivot.position.x = PW/2;
+  const br = leaf(DATA.textures.broOutRight, DATA.textures.broInLeft, PW); br.position.x = PW/2; broRightPivot.add(br);
+  brochureGroup.add(broLeftPivot, broRightPivot);
+} else if (isBiz) {
+  camera.position.set(0, 1, 22);
+  const W = 14, H = 8, T = 0.14;
+  bizGroup.add(new THREE.Mesh(new THREE.BoxGeometry(W, H, T), new THREE.MeshStandardMaterial({ color: 0xdedad2, roughness: 0.75 })));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(W, H), paper(DATA.textures.bizFront)); f.position.z = T/2+0.005;
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(W, H), paper(DATA.textures.bizBack)); b.position.z = -T/2-0.005; b.rotation.y = Math.PI;
+  bizGroup.add(f, b);
 }
 
 // UI wiring
-document.getElementById('btn-front').onclick = () => flyTo([0, 1, 24]);
-document.getElementById('btn-back').onclick = () => flyTo([0, 1, -24]);
-document.getElementById('btn-spine-l').onclick = () => flyTo([-22, 0.8, 7]);
-const spRBtn = document.getElementById('btn-spine-r');
-if (spRBtn) spRBtn.onclick = () => flyTo([22, 0.8, 7]);
+const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+on('btn-front', () => flyTo(isGreeting ? [2.5, 1, 28] : [0, 1, 24], isGreeting ? [2.5,0,0] : [0,0,0]));
+on('btn-back', () => flyTo(isGreeting ? [2.5, 1, -28] : [0, 1, -24], isGreeting ? [2.5,0,0] : [0,0,0]));
+on('btn-spine-l', () => flyTo([-22, 0.8, 7]));
+on('btn-spine-r', () => flyTo([22, 0.8, 7]));
 const btnLid = document.getElementById('btn-lid');
 const btnLift = document.getElementById('btn-lift');
 const btnSpin = document.getElementById('btn-spin');
-btnLid.onclick = () => { lidOpen = !lidOpen; btnLid.classList.toggle('active', lidOpen); btnLid.textContent = lidOpen ? 'Close Lid' : 'Open Lid'; if (!lidOpen) { lifted = false; btnLift.classList.remove('active'); } if (lidOpen) flyTo([-2, 3.5, 29], [-1.5,0,0]); };
-btnLift.onclick = () => { if (!lidOpen) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = 'Close Lid'; } lifted = !lifted; btnLift.classList.toggle('active', lifted); if (lifted) flyTo([5.5, 3.5, 28], [1.5,0,2.5]); };
-btnSpin.onclick = () => { spinning = !spinning; btnSpin.classList.toggle('active', spinning); };
+if (btnLid) btnLid.onclick = () => { lidOpen = !lidOpen; btnLid.classList.toggle('active', lidOpen); btnLid.textContent = lidOpen ? (isGreeting ? 'Close Card' : 'Close Lid') : (isGreeting ? 'Open Card' : 'Open Lid'); if (!lidOpen && btnLift) { lifted = false; btnLift.classList.remove('active'); } if (lidOpen) flyTo(isGreeting ? [0, 2, 32] : [-2, 3.5, 29], isGreeting ? [0,0,0] : [-1.5,0,0]); };
+if (btnLift) btnLift.onclick = () => { if (!lidOpen && btnLid) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = isGreeting ? 'Close Card' : 'Close Lid'; } lifted = !lifted; btnLift.classList.toggle('active', lifted); if (lifted) flyTo([5.5, 3.5, 28], [1.5,0,2.5]); };
+if (btnSpin) btnSpin.onclick = () => { spinning = !spinning; btnSpin.classList.toggle('active', spinning); };
 
 const btnCase = document.getElementById('btn-case');
 const btnBk = document.getElementById('btn-booklet');
@@ -309,17 +392,18 @@ if (btnCase && btnBk) {
   const bCtrls = document.getElementById('bk-ctrls');
   btnCase.onclick = () => { jewelGroup.visible = true; bookletRoot.visible = false; btnCase.classList.add('active'); btnBk.classList.remove('active'); cCtrls.classList.remove('hidden'); bCtrls.classList.add('hidden'); flyTo([0,1.5,25]); };
   btnBk.onclick = () => { jewelGroup.visible = false; bookletRoot.visible = true; btnBk.classList.add('active'); btnCase.classList.remove('active'); cCtrls.classList.add('hidden'); bCtrls.classList.remove('hidden'); flyTo([0,1.5, DATA.config==='jewel-6'?42:32]); };
-  document.getElementById('btn-bk-out').onclick = () => flyTo([0,1.5, DATA.config==='jewel-6'?42:32]);
-  document.getElementById('btn-bk-in').onclick = () => flyTo([0,1.5, DATA.config==='jewel-6'?-42:-32]);
-  document.getElementById('fold-slider').oninput = (e) => { const v = +e.target.value; foldAmt = v/100; document.getElementById('fold-pct').textContent = v===0?'Flat':(v===100?'Folded':v+'%'); };
 }
+on('btn-bk-out', () => flyTo([0,1.5, (DATA.config==='jewel-6'||isBrochure)?40:32]));
+on('btn-bk-in', () => flyTo([0,1.5, (DATA.config==='jewel-6'||isBrochure)?-40:-32]));
+const fSl = document.getElementById('fold-slider');
+if (fSl) fSl.oninput = (e) => { const v = +e.target.value; foldAmt = v/100; document.getElementById('fold-pct').textContent = v===0?'Flat':(v===100?'Folded':v+'%'); };
 
 function animate() {
   requestAnimationFrame(animate);
   curLid += ((lidOpen ? -Math.PI*0.66 : 0) - curLid) * 0.09;
   jewelLidPivot.rotation.y = curLid; usbLidPivot.rotation.y = curLid;
   curLift += ((lifted ? 1 : 0) - curLift) * 0.08;
-  if (!isUsb) {
+  if (isJewel) {
     discGroup.position.set(HUB_X + curLift*4.8, curLift*1.4, -0.16 + curLift*6.8);
     discGroup.rotation.y = curLift * -0.35; discGroup.rotation.x = curLift * -0.10;
     if (spinning) discGroup.rotation.z -= 0.015;
@@ -330,10 +414,22 @@ function animate() {
       b6LeftPivot.rotation.y = -f1*(Math.PI-0.06); b6RightPivot.rotation.y = f3*(Math.PI-0.03);
       b6LeftPivot.position.z = -f1*0.05; b6RightPivot.position.z = -f3*0.12;
     }
-  } else {
+  } else if (isUsb) {
     usbDriveGroup.position.set(curLift*2.2, curLift*0.8, 0.34 + curLift*6.2);
     if (spinning) { usbDriveGroup.rotation.y += 0.016; usbDriveGroup.rotation.x = 0.22; }
     else { usbDriveGroup.rotation.y += (curLift*0.35 - usbDriveGroup.rotation.y)*0.08; usbDriveGroup.rotation.x += (curLift*-0.18 - usbDriveGroup.rotation.x)*0.08; }
+  } else if (isGreeting) {
+    const tA = lidOpen ? 0.25 : Math.PI - 0.04;
+    cardLidPivot.rotation.y += (tA - cardLidPivot.rotation.y) * 0.09;
+    cardLidPivot.position.z = (cardLidPivot.rotation.y / Math.PI) * 0.16;
+    cardDiscGroup.position.set(5.0 + curLift*3.2, -0.3 + curLift*0.8, 0.08 + curLift*5.2);
+    if (spinning) cardDiscGroup.rotation.z -= 0.015;
+  } else if (isBrochure) {
+    const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
+    broLeftPivot.rotation.y = -f1*(Math.PI-0.05); broRightPivot.rotation.y = f3*(Math.PI-0.03);
+    broLeftPivot.position.z = -f1*0.05; broRightPivot.position.z = -f3*0.12;
+  } else if (isBiz) {
+    if (spinning) bizGroup.rotation.y += 0.012;
   }
   if (camT && ctrlT) { camera.position.lerp(camT, 0.08); controls.target.lerp(ctrlT, 0.08); if (camera.position.distanceTo(camT) < 0.08) { camT = ctrlT = null; } }
   controls.update(); renderer.render(scene, camera);
