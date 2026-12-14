@@ -43,6 +43,7 @@ export class ProofStudioScene {
     this.viewMode = 'case'; // 'case' | 'booklet'
     this.lidOpen = false;
     this.mediaLifted = false;
+    this.mediaHidden = false;
     this.mediaSpinning = false;
     this.foldAmount = 0; // 0 = flat unfolded, 1 = folded closed
     this.trayColor = 'clear'; // 'clear' | 'black' | 'white'
@@ -848,8 +849,17 @@ export class ProofStudioScene {
     this.booklet4.visible = this.config === 'jewel-4';
     this.booklet6.visible = this.config === 'jewel-6';
 
-    this.cardDiscGroup.visible = this.showGreetingDisc;
+    this.cardDiscGroup.visible = this.showGreetingDisc && !this.mediaHidden;
     this.cardSpiderDot.visible = this.showGreetingDisc;
+    this.discGroup.visible = !this.mediaHidden;
+    this.usbDriveGroup.visible = !this.mediaHidden;
+  }
+
+  setMediaHidden(hidden) {
+    this.mediaHidden = hidden;
+    this.discGroup.visible = !hidden;
+    this.usbDriveGroup.visible = !hidden;
+    this.cardDiscGroup.visible = this.showGreetingDisc && !hidden;
   }
 
   setPaperFinish(finish) {
@@ -961,20 +971,20 @@ export class ProofStudioScene {
     const targetLift = this.mediaLifted ? 1.0 : 0.0;
     this._curLift += (targetLift - this._curLift) * 0.08;
 
-    // CD disc animation
-    this.discGroup.position.x = this.hubX + this._curLift * 4.8;
-    this.discGroup.position.y = this.hubY + this._curLift * 1.4;
-    this.discGroup.position.z = -0.5 + 0.34 + this._curLift * 6.8;
-    this.discGroup.rotation.y = this._curLift * -0.35;
-    this.discGroup.rotation.x = this._curLift * -0.10;
+    // CD disc animation (moves far to the right when lifted so full under-tray art is visible)
+    this.discGroup.position.x = this.hubX + this._curLift * 10.2;
+    this.discGroup.position.y = this.hubY + this._curLift * 0.8;
+    this.discGroup.position.z = -0.5 + 0.34 + this._curLift * 4.2;
+    this.discGroup.rotation.y = this._curLift * -0.28;
+    this.discGroup.rotation.x = this._curLift * -0.06;
     if (this.mediaSpinning && this.config !== 'usb-case') {
       this.discGroup.rotation.z -= 0.015;
     }
 
-    // USB Drive animation
-    this.usbDriveGroup.position.x = this._curLift * 2.2;
-    this.usbDriveGroup.position.y = this._curLift * 0.8;
-    this.usbDriveGroup.position.z = 0.34 + this._curLift * 6.2;
+    // USB Drive animation (moves clear to the right so full foam recess is visible)
+    this.usbDriveGroup.position.x = this._curLift * 8.6;
+    this.usbDriveGroup.position.y = this._curLift * 0.6;
+    this.usbDriveGroup.position.z = 0.34 + this._curLift * 4.5;
     if (this.mediaSpinning && this.config === 'usb-case') {
       this.usbDriveGroup.rotation.y += 0.016;
       this.usbDriveGroup.rotation.x = 0.22;
@@ -1005,9 +1015,9 @@ export class ProofStudioScene {
       this.cardLidPivot.rotation.y += (targetAngle - this.cardLidPivot.rotation.y) * 0.09;
       this.cardLidPivot.position.z = (this.cardLidPivot.rotation.y / Math.PI) * 0.16;
       // Optional CD lift inside greeting card
-      this.cardDiscGroup.position.x = 5.0 + this._curLift * 3.2;
-      this.cardDiscGroup.position.y = -0.3 + this._curLift * 0.8;
-      this.cardDiscGroup.position.z = 0.08 + this._curLift * 5.2;
+      this.cardDiscGroup.position.x = 5.0 + this._curLift * 8.5;
+      this.cardDiscGroup.position.y = -0.3 + this._curLift * 0.5;
+      this.cardDiscGroup.position.z = 0.08 + this._curLift * 3.8;
       if (this.mediaSpinning) this.cardDiscGroup.rotation.z -= 0.015;
     } else if (this.config === 'brochure') {
       const f1 = Math.min(1.0, this.foldAmount * 1.35);

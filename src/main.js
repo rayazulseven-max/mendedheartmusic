@@ -428,6 +428,11 @@ function syncUI() {
   document.getElementById('btn-lift').textContent = studio.mediaLifted
     ? (isUsb ? 'Seat USB' : 'Seat CD')
     : (isUsb ? 'Lift USB' : 'Lift CD');
+  const hideMediaBtn = document.getElementById('btn-hide-media');
+  hideMediaBtn.classList.toggle('hidden', isBiz || (isGreeting && !state.showGreetingDisc));
+  hideMediaBtn.textContent = studio.mediaHidden
+    ? (isUsb ? 'Show USB' : 'Show CD')
+    : (isUsb ? 'Hide USB' : 'Hide CD');
   document.getElementById('btn-spin').classList.toggle('hidden', isGreeting && !state.showGreetingDisc);
   document.getElementById('btn-spin').textContent = isUsb ? 'Spin USB' : (isBiz ? 'Spin Card' : 'Spin CD');
 
@@ -560,6 +565,7 @@ document.getElementById('btn-spine-r').onclick = () => studio.flyTo([22, 0.8, 7]
 
 const btnLid = document.getElementById('btn-lid');
 const btnLift = document.getElementById('btn-lift');
+const btnHideMedia = document.getElementById('btn-hide-media');
 const btnSpin = document.getElementById('btn-spin');
 
 btnLid.onclick = () => {
@@ -582,11 +588,28 @@ btnLift.onclick = () => {
     btnLid.classList.add('active');
     btnLid.textContent = state.config === 'greeting-card' ? 'Close Card' : 'Close Lid';
   }
+  if (studio.mediaHidden) {
+    studio.setMediaHidden(false);
+    btnHideMedia.classList.remove('active');
+    btnHideMedia.textContent = state.config === 'usb-case' ? 'Hide USB' : 'Hide CD';
+  }
   studio.mediaLifted = !studio.mediaLifted;
   btnLift.classList.toggle('active', studio.mediaLifted);
   const isUsb = state.config === 'usb-case';
   btnLift.textContent = studio.mediaLifted ? (isUsb ? 'Seat USB' : 'Seat CD') : (isUsb ? 'Lift USB' : 'Lift CD');
-  if (studio.mediaLifted) studio.flyTo([5.5, 3.5, 28], [1.5, 0, 2.5]);
+  if (studio.mediaLifted) studio.flyTo([5.0, 2.8, 33], [3.5, 0, 1.2]);
+};
+
+btnHideMedia.onclick = () => {
+  if (!studio.lidOpen) {
+    studio.lidOpen = true;
+    btnLid.classList.add('active');
+    btnLid.textContent = state.config === 'greeting-card' ? 'Close Card' : 'Close Lid';
+  }
+  studio.setMediaHidden(!studio.mediaHidden);
+  btnHideMedia.classList.toggle('active', studio.mediaHidden);
+  const isUsb = state.config === 'usb-case';
+  btnHideMedia.textContent = studio.mediaHidden ? (isUsb ? 'Show USB' : 'Show CD') : (isUsb ? 'Hide USB' : 'Hide CD');
 };
 
 btnSpin.onclick = () => {

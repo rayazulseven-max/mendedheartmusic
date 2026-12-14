@@ -118,7 +118,7 @@ export function generateClientProofHtml(state) {
     ${(isJewel || isUsb) ? '<button id="btn-spine-l">Left Spine</button>' : ''}
     ${isJewel ? '<button id="btn-spine-r">Right Spine</button>' : ''}
     ${!isBiz ? '<div class="divider"></div><button id="btn-lid">' + (isGreeting ? 'Open Card' : 'Open Lid') + '</button>' : ''}
-    ${(isJewel || isUsb || (isGreeting && state.showGreetingDisc !== false)) ? '<button id="btn-lift">' + (isUsb ? 'Lift USB' : 'Lift CD') + '</button>' : ''}
+    ${(isJewel || isUsb || (isGreeting && state.showGreetingDisc !== false)) ? '<button id="btn-lift">' + (isUsb ? 'Lift USB' : 'Lift CD') + '</button><button id="btn-hide-media">' + (isUsb ? 'Hide USB' : 'Hide CD') + '</button>' : ''}
     ${(isJewel || isUsb || isBiz || (isGreeting && state.showGreetingDisc !== false)) ? '<button id="btn-spin">' + (isUsb ? 'Spin USB' : (isBiz ? 'Spin Card' : 'Spin CD')) + '</button>' : ''}
   </div>`}
   ${isJewel ? `
@@ -189,7 +189,7 @@ const isGreeting = DATA.config === 'greeting-card';
 const isBrochure = DATA.config === 'brochure';
 const isBiz = DATA.config === 'business-card';
 
-let lidOpen = false, lifted = false, spinning = false, foldAmt = 0, curLid = 0, curLift = 0;
+let lidOpen = false, lifted = false, mediaHidden = false, spinning = false, foldAmt = 0, curLid = 0, curLift = 0;
 let camT = null, ctrlT = null;
 const flyTo = (p, l=[0,0,0]) => { camT = new THREE.Vector3(...p); ctrlT = new THREE.Vector3(...l); };
 controls.addEventListener('start', () => { camT = null; ctrlT = null; });
@@ -382,9 +382,11 @@ on('btn-spine-l', () => flyTo([-22, 0.8, 7]));
 on('btn-spine-r', () => flyTo([22, 0.8, 7]));
 const btnLid = document.getElementById('btn-lid');
 const btnLift = document.getElementById('btn-lift');
+const btnHideM = document.getElementById('btn-hide-media');
 const btnSpin = document.getElementById('btn-spin');
 if (btnLid) btnLid.onclick = () => { lidOpen = !lidOpen; btnLid.classList.toggle('active', lidOpen); btnLid.textContent = lidOpen ? (isGreeting ? 'Close Card' : 'Close Lid') : (isGreeting ? 'Open Card' : 'Open Lid'); if (!lidOpen && btnLift) { lifted = false; btnLift.classList.remove('active'); } if (lidOpen) flyTo(isGreeting ? [0, 2, 32] : [-2, 3.5, 29], isGreeting ? [0,0,0] : [-1.5,0,0]); };
-if (btnLift) btnLift.onclick = () => { if (!lidOpen && btnLid) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = isGreeting ? 'Close Card' : 'Close Lid'; } lifted = !lifted; btnLift.classList.toggle('active', lifted); if (lifted) flyTo([5.5, 3.5, 28], [1.5,0,2.5]); };
+if (btnLift) btnLift.onclick = () => { if (!lidOpen && btnLid) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = isGreeting ? 'Close Card' : 'Close Lid'; } if (mediaHidden && btnHideM) { mediaHidden = false; discGroup.visible = usbDriveGroup.visible = cardDiscGroup.visible = true; btnHideM.classList.remove('active'); btnHideM.textContent = isUsb ? 'Hide USB' : 'Hide CD'; } lifted = !lifted; btnLift.classList.toggle('active', lifted); btnLift.textContent = lifted ? (isUsb ? 'Seat USB' : 'Seat CD') : (isUsb ? 'Lift USB' : 'Lift CD'); if (lifted) flyTo([5.0, 2.8, 33], [3.5, 0, 1.2]); };
+if (btnHideM) btnHideM.onclick = () => { if (!lidOpen && btnLid) { lidOpen = true; btnLid.classList.add('active'); btnLid.textContent = isGreeting ? 'Close Card' : 'Close Lid'; } mediaHidden = !mediaHidden; discGroup.visible = usbDriveGroup.visible = cardDiscGroup.visible = !mediaHidden; btnHideM.classList.toggle('active', mediaHidden); btnHideM.textContent = mediaHidden ? (isUsb ? 'Show USB' : 'Show CD') : (isUsb ? 'Hide USB' : 'Hide CD'); };
 if (btnSpin) btnSpin.onclick = () => { spinning = !spinning; btnSpin.classList.toggle('active', spinning); };
 
 const btnCase = document.getElementById('btn-case');
@@ -406,8 +408,8 @@ function animate() {
   jewelLidPivot.rotation.y = curLid; usbLidPivot.rotation.y = curLid;
   curLift += ((lifted ? 1 : 0) - curLift) * 0.08;
   if (isJewel) {
-    discGroup.position.set(HUB_X + curLift*4.8, curLift*1.4, -0.16 + curLift*6.8);
-    discGroup.rotation.y = curLift * -0.35; discGroup.rotation.x = curLift * -0.10;
+    discGroup.position.set(HUB_X + curLift*10.2, curLift*0.8, -0.16 + curLift*4.2);
+    discGroup.rotation.y = curLift * -0.28; discGroup.rotation.x = curLift * -0.06;
     if (spinning) discGroup.rotation.z -= 0.015;
     if (b2) b2.rotation.y = foldAmt * Math.PI;
     if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*Math.PI; b4RightPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = foldAmt*6.0; }
@@ -417,14 +419,14 @@ function animate() {
       b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
     }
   } else if (isUsb) {
-    usbDriveGroup.position.set(curLift*2.2, curLift*0.8, 0.34 + curLift*6.2);
+    usbDriveGroup.position.set(curLift*8.6, curLift*0.6, 0.34 + curLift*4.5);
     if (spinning) { usbDriveGroup.rotation.y += 0.016; usbDriveGroup.rotation.x = 0.22; }
     else { usbDriveGroup.rotation.y += (curLift*0.35 - usbDriveGroup.rotation.y)*0.08; usbDriveGroup.rotation.x += (curLift*-0.18 - usbDriveGroup.rotation.x)*0.08; }
   } else if (isGreeting) {
     const tA = lidOpen ? 0.25 : Math.PI - 0.04;
     cardLidPivot.rotation.y += (tA - cardLidPivot.rotation.y) * 0.09;
     cardLidPivot.position.z = (cardLidPivot.rotation.y / Math.PI) * 0.16;
-    cardDiscGroup.position.set(5.0 + curLift*3.2, -0.3 + curLift*0.8, 0.08 + curLift*5.2);
+    cardDiscGroup.position.set(5.0 + curLift*8.5, -0.3 + curLift*0.5, 0.08 + curLift*3.8);
     if (spinning) cardDiscGroup.rotation.z -= 0.015;
   } else if (isBrochure) {
     const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
