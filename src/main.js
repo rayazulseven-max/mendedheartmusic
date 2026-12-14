@@ -509,9 +509,9 @@ document.getElementById('btn-bk-in').onclick = () => studio.flyTo([0, 1.5, (stat
 const foldSlider = document.getElementById('fold-slider');
 const foldPct = document.getElementById('fold-pct');
 foldSlider.oninput = (e) => {
-  const v = Number(e.target.value);
-  studio.foldAmount = v / 100.0;
-  foldPct.textContent = v === 0 ? 'Flat' : (v === 100 ? 'Folded' : `${v}%`);
+  const v = Number(e.target.value); // 0 = Folded (left), 100 = Flat (right)
+  studio.foldAmount = (100 - v) / 100.0;
+  foldPct.textContent = v === 0 ? 'Folded' : (v === 100 ? 'Flat' : `${v}%`);
 };
 
 // --- Client Mode Preview Toggle ---

@@ -983,17 +983,20 @@ export class ProofStudioScene {
       this.usbDriveGroup.rotation.x += (this._curLift * -0.18 - this.usbDriveGroup.rotation.x) * 0.08;
     }
 
-    // Booklet folding animations
+    // Booklet folding animations (exact parallel 180-deg Z-stacking so flaps never intersect/clip)
     if (this.config === 'jewel-4') {
-      this.b4RightPivot.rotation.y = this.foldAmount * (Math.PI - 0.04);
-      this.b4RightPivot.position.z = -this.foldAmount * 0.06;
+      const f = this.foldAmount;
+      this.b4RightPivot.rotation.y = f * Math.PI;
+      this.b4RightPivot.position.z = -f * 0.10;
+      // Keep closed bifold centered on screen
+      this.booklet4.position.x = f * 6.0;
     } else if (this.config === 'jewel-6') {
       const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
       const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-      this.b6LeftPivot.rotation.y = -f1Phase * (Math.PI - 0.06);
-      this.b6RightPivot.rotation.y = f3Phase * (Math.PI - 0.03);
-      this.b6LeftPivot.position.z = -f1Phase * 0.05;
-      this.b6RightPivot.position.z = -f3Phase * 0.12;
+      this.b6LeftPivot.rotation.y = -f1Phase * Math.PI;
+      this.b6RightPivot.rotation.y = f3Phase * Math.PI;
+      this.b6LeftPivot.position.z = -f1Phase * 0.09;
+      this.b6RightPivot.position.z = -f3Phase * 0.20;
     } else if (this.config === 'jewel-2') {
       this.booklet2.rotation.y = this.foldAmount * Math.PI;
     } else if (this.config === 'greeting-card') {
@@ -1009,10 +1012,10 @@ export class ProofStudioScene {
     } else if (this.config === 'brochure') {
       const f1 = Math.min(1.0, this.foldAmount * 1.35);
       const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-      this.broLeftPivot.rotation.y = -f1 * (Math.PI - 0.05);
-      this.broRightPivot.rotation.y = f3 * (Math.PI - 0.03);
-      this.broLeftPivot.position.z = -f1 * 0.05;
-      this.broRightPivot.position.z = -f3 * 0.12;
+      this.broLeftPivot.rotation.y = -f1 * Math.PI;
+      this.broRightPivot.rotation.y = f3 * Math.PI;
+      this.broLeftPivot.position.z = -f1 * 0.09;
+      this.broRightPivot.position.z = -f3 * 0.20;
     } else if (this.config === 'business-card') {
       if (this.mediaSpinning) {
         this.bizCardGroup.rotation.y += 0.012;

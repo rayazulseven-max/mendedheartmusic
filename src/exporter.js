@@ -110,7 +110,7 @@ export function generateClientProofHtml(state) {
   <div id="bk-ctrls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <button id="btn-bk-out">Outside</button>
     <button id="btn-bk-in">Inside</button>
-    <div class="slider-wrap"><span>Fold</span><input id="fold-slider" type="range" min="0" max="100" value="0" /><span id="fold-pct">Flat</span></div>
+    <div class="slider-wrap"><span>Folded</span><input id="fold-slider" type="range" min="0" max="100" value="100" /><span id="fold-pct">Flat</span></div>
   </div>` : `
   <div id="case-ctrls" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <button id="btn-front">Front</button>
@@ -125,7 +125,7 @@ export function generateClientProofHtml(state) {
   <div id="bk-ctrls" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <button id="btn-bk-out">Outside</button>
     <button id="btn-bk-in">Inside</button>
-    <div class="slider-wrap"><span>Fold</span><input id="fold-slider" type="range" min="0" max="100" value="0" /><span id="fold-pct">Flat</span></div>
+    <div class="slider-wrap"><span>Folded</span><input id="fold-slider" type="range" min="0" max="100" value="100" /><span id="fold-pct">Flat</span></div>
   </div>` : ''}
 </div>
 
@@ -398,7 +398,7 @@ if (btnCase && btnBk) {
 on('btn-bk-out', () => flyTo([0,1.5, (DATA.config==='jewel-6'||isBrochure)?40:32]));
 on('btn-bk-in', () => flyTo([0,1.5, (DATA.config==='jewel-6'||isBrochure)?-40:-32]));
 const fSl = document.getElementById('fold-slider');
-if (fSl) fSl.oninput = (e) => { const v = +e.target.value; foldAmt = v/100; document.getElementById('fold-pct').textContent = v===0?'Flat':(v===100?'Folded':v+'%'); };
+if (fSl) fSl.oninput = (e) => { const v = +e.target.value; foldAmt = (100 - v) / 100; document.getElementById('fold-pct').textContent = v===0?'Folded':(v===100?'Flat':v+'%'); };
 
 function animate() {
   requestAnimationFrame(animate);
@@ -410,11 +410,11 @@ function animate() {
     discGroup.rotation.y = curLift * -0.35; discGroup.rotation.x = curLift * -0.10;
     if (spinning) discGroup.rotation.z -= 0.015;
     if (b2) b2.rotation.y = foldAmt * Math.PI;
-    if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*(Math.PI-0.04); b4RightPivot.position.z = -foldAmt*0.06; }
+    if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*Math.PI; b4RightPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = foldAmt*6.0; }
     if (b6LeftPivot && b6RightPivot) {
       const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-      b6LeftPivot.rotation.y = -f1*(Math.PI-0.06); b6RightPivot.rotation.y = f3*(Math.PI-0.03);
-      b6LeftPivot.position.z = -f1*0.05; b6RightPivot.position.z = -f3*0.12;
+      b6LeftPivot.rotation.y = -f1*Math.PI; b6RightPivot.rotation.y = f3*Math.PI;
+      b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
     }
   } else if (isUsb) {
     usbDriveGroup.position.set(curLift*2.2, curLift*0.8, 0.34 + curLift*6.2);
@@ -428,8 +428,8 @@ function animate() {
     if (spinning) cardDiscGroup.rotation.z -= 0.015;
   } else if (isBrochure) {
     const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-    broLeftPivot.rotation.y = -f1*(Math.PI-0.05); broRightPivot.rotation.y = f3*(Math.PI-0.03);
-    broLeftPivot.position.z = -f1*0.05; broRightPivot.position.z = -f3*0.12;
+    broLeftPivot.rotation.y = -f1*Math.PI; broRightPivot.rotation.y = f3*Math.PI;
+    broLeftPivot.position.z = -f1*0.09; broRightPivot.position.z = -f3*0.20;
   } else if (isBiz) {
     if (spinning) bizGroup.rotation.y += 0.012;
   }
