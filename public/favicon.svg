@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="cdBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f4"/>
+      <stop offset="32%" stop-color="#9aa8bf"/>
+      <stop offset="52%" stop-color="#f0e1bc"/>
+      <stop offset="72%" stop-color="#7c96b8"/>
+      <stop offset="100%" stop-color="#d5deed"/>
+    </linearGradient>
+    <linearGradient id="cdSheen" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.45"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="55%" stop-color="#e6d3a3" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.35"/>
+    </linearGradient>
+    <mask id="cdHoleMask">
+      <rect width="64" height="64" fill="#ffffff"/>
+      <circle cx="32" cy="32" r="7.5" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#cdHoleMask)">
+    <!-- Outer metallic disc -->
+    <circle cx="32" cy="32" r="30" fill="url(#cdBase)"/>
+    <!-- Subtle holographic sheen -->
+    <circle cx="32" cy="32" r="30" fill="url(#cdSheen)"/>
+    <!-- Fine concentric CD/record grooves -->
+    <circle cx="32" cy="32" r="25.5" fill="none" stroke="#0f172a" stroke-opacity="0.16" stroke-width="0.9"/>
+    <circle cx="32" cy="32" r="21" fill="none" stroke="#0f172a" stroke-opacity="0.14" stroke-width="0.9"/>
+    <circle cx="32" cy="32" r="16.5" fill="none" stroke="#0f172a" stroke-opacity="0.16" stroke-width="0.9"/>
+    <!-- Inner clear hub clamping ring -->
+    <circle cx="32" cy="32" r="12" fill="#141923" fill-opacity="0.72"/>
+    <circle cx="32" cy="32" r="12" fill="none" stroke="#e6d3a3" stroke-width="1.3"/>
+    <!-- Outer crisp rim -->
+    <circle cx="32" cy="32" r="29.4" fill="none" stroke="#0f172a" stroke-opacity="0.38" stroke-width="1.2"/>
+  </g>
+</svg>

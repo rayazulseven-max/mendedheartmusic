@@ -48,6 +48,8 @@ export function generateClientProofHtml(state) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${safeTitle} — ${safeArtist} | 3D Client Proof (${safeBrand})</title>
+<meta name="description" content="Interactive 3D packaging proof for ${safeTitle} by ${safeArtist} (${configLabel}) — prepared by ${safeBrand}." />
+<link rel="icon" type="image/svg+xml" href="https://mhm.rayazul.com/favicon.svg" />
 <style>
   :root {
     --panel: ${isLight ? 'rgba(255,255,255,0.86)' : 'rgba(18,21,28,0.84)'};
