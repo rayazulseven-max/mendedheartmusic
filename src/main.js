@@ -99,6 +99,7 @@ const state = {
   usbFinish: 'matte-black',
   paperFinish: 'matte',
   showGreetingDisc: true,
+  foldStyle: 'roll', // 'roll' | 'zfold'
   autoTrimBorder: true, // Auto-strip 5/8" MHM template white border & bleed (excludes CD)
   backdrop: 'dark',
   textures: { ...defaultTextures },
@@ -402,19 +403,24 @@ function syncUI() {
   document.getElementById('stage-title').textContent = state.projectTitle || 'UNTITLED PROJECT';
   document.getElementById('stage-sub').innerHTML = `${state.artistName || 'Client'} &bull; ${CONFIG_LABELS[state.config]}`;
 
+  const hasBooklet = isJewel || isUsb;
+  const hasFoldStyle = state.config === 'jewel-6' || isBrochure || isUsb;
+
   document.getElementById('jewel-custom-opts').classList.toggle('hidden', !isJewel);
   document.getElementById('usb-custom-opts').classList.toggle('hidden', !isUsb);
   document.getElementById('print-custom-opts').classList.toggle('hidden', !isPrint);
   document.getElementById('greeting-disc-opt').classList.toggle('hidden', !isGreeting);
+  document.getElementById('foldstyle-opt').classList.toggle('hidden', !hasFoldStyle);
 
-  document.getElementById('btn-mode-case').classList.toggle('hidden', !isJewel);
-  document.getElementById('btn-mode-booklet').classList.toggle('hidden', !isJewel);
-  document.getElementById('mode-divider').classList.toggle('hidden', !isJewel);
+  document.getElementById('btn-mode-case').textContent = isUsb ? 'USB Case' : 'Jewel Case';
+  document.getElementById('btn-mode-case').classList.toggle('hidden', !hasBooklet);
+  document.getElementById('btn-mode-booklet').classList.toggle('hidden', !hasBooklet);
+  document.getElementById('mode-divider').classList.toggle('hidden', !hasBooklet);
 
   if (isBrochure) {
     document.getElementById('case-controls').classList.add('hidden');
     document.getElementById('booklet-controls').classList.remove('hidden');
-  } else if (!isJewel || studio.viewMode === 'case') {
+  } else if (!hasBooklet || studio.viewMode === 'case') {
     document.getElementById('case-controls').classList.remove('hidden');
     document.getElementById('booklet-controls').classList.add('hidden');
   }
@@ -507,6 +513,14 @@ document.querySelectorAll('#gdisc-pills .pill').forEach((p) => {
     state.showGreetingDisc = p.dataset.gdisc === 'yes';
     studio.setShowGreetingDisc(state.showGreetingDisc);
     syncUI();
+  };
+});
+document.querySelectorAll('#foldstyle-pills .pill').forEach((p) => {
+  p.onclick = () => {
+    document.querySelectorAll('#foldstyle-pills .pill').forEach((x) => x.classList.remove('active'));
+    p.classList.add('active');
+    state.foldStyle = p.dataset.fstyle;
+    studio.setFoldStyle(state.foldStyle);
   };
 });
 document.querySelectorAll('#bg-pills .pill').forEach((p) => {

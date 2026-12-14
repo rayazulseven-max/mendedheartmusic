@@ -46,6 +46,7 @@ export class ProofStudioScene {
     this.mediaHidden = false;
     this.mediaSpinning = false;
     this.foldAmount = 0; // 0 = flat unfolded, 1 = folded closed
+    this.foldStyle = 'roll'; // 'roll' (C-fold) | 'zfold' (accordion Z-fold)
     this.trayColor = 'clear'; // 'clear' | 'black' | 'white'
     this.caseFinish = 'crystal'; // 'crystal' | 'smoked' | 'frosted'
     this.usbFinish = 'matte-black'; // 'matte-black' | 'silver' | 'gold' | 'navy'
@@ -839,8 +840,8 @@ export class ProofStudioScene {
   // =========================================================================
   setConfig(cfg) {
     this.config = cfg;
-    const isJewel = cfg.startsWith('jewel-');
-    if (!isJewel && this.viewMode === 'booklet') {
+    const hasBooklet = cfg.startsWith('jewel-') || cfg === 'usb-case';
+    if (!hasBooklet && this.viewMode === 'booklet') {
       this.viewMode = 'case';
     }
     this._syncVisibility();
@@ -851,34 +852,40 @@ export class ProofStudioScene {
     } else if (cfg === 'business-card') {
       this.flyTo([0, 1.0, 22], [0, 0, 0]);
     } else {
-      this.flyTo(this.viewMode === 'booklet' ? [0, 2, cfg === 'jewel-6' ? 42 : 30] : [0, 1.5, 25]);
+      this.flyTo(this.viewMode === 'booklet' ? [0, 2, (cfg === 'jewel-6' || cfg === 'usb-case') ? 42 : 30] : [0, 1.5, 25]);
     }
   }
 
   setViewMode(mode) {
-    if (!this.config.startsWith('jewel-') && mode === 'booklet') return;
+    const hasBooklet = this.config.startsWith('jewel-') || this.config === 'usb-case';
+    if (!hasBooklet && mode === 'booklet') return;
     this.viewMode = mode;
     this._syncVisibility();
     if (mode === 'booklet') {
-      const z = this.config === 'jewel-6' ? 42 : this.config === 'jewel-4' ? 32 : 22;
+      const z = (this.config === 'jewel-6' || this.config === 'usb-case') ? 42 : this.config === 'jewel-4' ? 32 : 22;
       this.flyTo([0, 1.5, z], [0, 0, 0]);
     } else {
       this.flyTo([0, 1.5, 25], [0, 0, 0]);
     }
   }
 
+  setFoldStyle(style) {
+    this.foldStyle = style === 'zfold' ? 'zfold' : 'roll';
+  }
+
   _syncVisibility() {
     const isJewel = this.config.startsWith('jewel-');
+    const isUsb = this.config === 'usb-case';
     this.jewelGroup.visible = this.viewMode === 'case' && isJewel;
-    this.bookletRoot.visible = this.viewMode === 'booklet' && isJewel;
-    this.usbCaseGroup.visible = this.config === 'usb-case';
+    this.usbCaseGroup.visible = this.viewMode === 'case' && isUsb;
+    this.bookletRoot.visible = this.viewMode === 'booklet' && (isJewel || isUsb);
     this.greetingGroup.visible = this.config === 'greeting-card';
     this.brochureGroup.visible = this.config === 'brochure';
     this.bizCardGroup.visible = this.config === 'business-card';
 
     this.booklet2.visible = this.config === 'jewel-2';
     this.booklet4.visible = this.config === 'jewel-4';
-    this.booklet6.visible = this.config === 'jewel-6';
+    this.booklet6.visible = this.config === 'jewel-6' || isUsb;
 
     this.cardDiscGroup.visible = this.showGreetingDisc && !this.mediaHidden;
     this.cardSpiderDot.visible = this.showGreetingDisc;
@@ -1024,39 +1031,52 @@ export class ProofStudioScene {
       this.usbDriveGroup.rotation.x += (this._curLift * -0.18 - this.usbDriveGroup.rotation.x) * 0.08;
     }
 
-    // Booklet folding animations (exact parallel 180-deg Z-stacking so flaps never intersect/clip)
+    // Booklet folding animations (supports Roll Fold AND Z-Fold accordion with exact parallel 180-deg Z-stacking)
     if (this.config === 'jewel-4') {
       const f = this.foldAmount;
       this.b4RightPivot.rotation.y = f * Math.PI;
       this.b4RightPivot.position.z = -f * 0.10;
-      // Keep closed bifold centered on screen
       this.booklet4.position.x = f * 6.0;
-    } else if (this.config === 'jewel-6') {
-      const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
-      const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-      this.b6LeftPivot.rotation.y = -f1Phase * Math.PI;
-      this.b6RightPivot.rotation.y = f3Phase * Math.PI;
-      this.b6LeftPivot.position.z = -f1Phase * 0.09;
-      this.b6RightPivot.position.z = -f3Phase * 0.20;
+    } else if (this.config === 'jewel-6' || this.config === 'usb-case') {
+      if (this.foldStyle === 'zfold') {
+        const f = this.foldAmount;
+        this.b6LeftPivot.rotation.y = -f * Math.PI;  // folds backward (-Z)
+        this.b6RightPivot.rotation.y = -f * Math.PI; // folds forward (+Z) -> accordion Z-shape!
+        this.b6LeftPivot.position.z = -f * 0.09;
+        this.b6RightPivot.position.z = f * 0.09;
+      } else {
+        const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
+        const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
+        this.b6LeftPivot.rotation.y = -f1Phase * Math.PI;
+        this.b6RightPivot.rotation.y = f3Phase * Math.PI;
+        this.b6LeftPivot.position.z = -f1Phase * 0.09;
+        this.b6RightPivot.position.z = -f3Phase * 0.20;
+      }
     } else if (this.config === 'jewel-2') {
       this.booklet2.rotation.y = this.foldAmount * Math.PI;
     } else if (this.config === 'greeting-card') {
-      // lidOpen opens card from closed (PI - 0.03) to open (~0.28 rad), or foldAmount overrides if dragged
       const targetAngle = this.lidOpen ? 0.25 : Math.PI - 0.04;
       this.cardLidPivot.rotation.y += (targetAngle - this.cardLidPivot.rotation.y) * 0.09;
       this.cardLidPivot.position.z = (this.cardLidPivot.rotation.y / Math.PI) * 0.16;
-      // Optional CD lift inside greeting card
       this.cardDiscGroup.position.x = 5.0 + this._curLift * 8.5;
       this.cardDiscGroup.position.y = -0.3 + this._curLift * 0.5;
       this.cardDiscGroup.position.z = 0.08 + this._curLift * 3.8;
       if (this.mediaSpinning) this.cardDiscGroup.rotation.z -= 0.015;
     } else if (this.config === 'brochure') {
-      const f1 = Math.min(1.0, this.foldAmount * 1.35);
-      const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-      this.broLeftPivot.rotation.y = -f1 * Math.PI;
-      this.broRightPivot.rotation.y = f3 * Math.PI;
-      this.broLeftPivot.position.z = -f1 * 0.09;
-      this.broRightPivot.position.z = -f3 * 0.20;
+      if (this.foldStyle === 'zfold') {
+        const f = this.foldAmount;
+        this.broLeftPivot.rotation.y = -f * Math.PI;  // backward (-Z)
+        this.broRightPivot.rotation.y = -f * Math.PI; // forward (+Z) -> Z-fold!
+        this.broLeftPivot.position.z = -f * 0.09;
+        this.broRightPivot.position.z = f * 0.09;
+      } else {
+        const f1 = Math.min(1.0, this.foldAmount * 1.35);
+        const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
+        this.broLeftPivot.rotation.y = -f1 * Math.PI;
+        this.broRightPivot.rotation.y = f3 * Math.PI;
+        this.broLeftPivot.position.z = -f1 * 0.09;
+        this.broRightPivot.position.z = -f3 * 0.20;
+      }
     } else if (this.config === 'business-card') {
       if (this.mediaSpinning) {
         this.bizCardGroup.rotation.y += 0.012;

@@ -16,6 +16,7 @@ export function generateClientProofHtml(state) {
     usbFinish: state.usbFinish,
     paperFinish: state.paperFinish || 'matte',
     showGreetingDisc: state.showGreetingDisc !== false,
+    foldStyle: state.foldStyle || 'roll',
     backdrop: state.backdrop,
     textures: state.textures,
   });
@@ -426,9 +427,14 @@ function animate() {
     if (b2) b2.rotation.y = foldAmt * Math.PI;
     if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*Math.PI; b4RightPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = foldAmt*6.0; }
     if (b6LeftPivot && b6RightPivot) {
-      const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-      b6LeftPivot.rotation.y = -f1*Math.PI; b6RightPivot.rotation.y = f3*Math.PI;
-      b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
+      if (DATA.foldStyle === 'zfold') {
+        b6LeftPivot.rotation.y = -foldAmt*Math.PI; b6RightPivot.rotation.y = -foldAmt*Math.PI;
+        b6LeftPivot.position.z = -foldAmt*0.09; b6RightPivot.position.z = foldAmt*0.09;
+      } else {
+        const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
+        b6LeftPivot.rotation.y = -f1*Math.PI; b6RightPivot.rotation.y = f3*Math.PI;
+        b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
+      }
     }
   } else if (isUsb) {
     usbDriveGroup.position.set(curLift*8.6, -0.75 + curLift*0.85, -0.28 + curLift*4.5);
@@ -441,9 +447,14 @@ function animate() {
     cardDiscGroup.position.set(5.0 + curLift*8.5, -0.3 + curLift*0.5, 0.08 + curLift*3.8);
     if (spinning) cardDiscGroup.rotation.z -= 0.015;
   } else if (isBrochure) {
-    const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-    broLeftPivot.rotation.y = -f1*Math.PI; broRightPivot.rotation.y = f3*Math.PI;
-    broLeftPivot.position.z = -f1*0.09; broRightPivot.position.z = -f3*0.20;
+    if (DATA.foldStyle === 'zfold') {
+      broLeftPivot.rotation.y = -foldAmt*Math.PI; broRightPivot.rotation.y = -foldAmt*Math.PI;
+      broLeftPivot.position.z = -foldAmt*0.09; broRightPivot.position.z = foldAmt*0.09;
+    } else {
+      const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
+      broLeftPivot.rotation.y = -f1*Math.PI; broRightPivot.rotation.y = f3*Math.PI;
+      broLeftPivot.position.z = -f1*0.09; broRightPivot.position.z = -f3*0.20;
+    }
   } else if (isBiz) {
     if (spinning) bizGroup.rotation.y += 0.012;
   }
