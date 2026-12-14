@@ -4,31 +4,57 @@
  */
 
 export const SLOT_SPECS = {
-  front:        { w: 1024, h: 1024, guide: 'safe' },
-  insideFront:  { w: 1024, h: 1024, guide: 'safe' },
-  bookletBack:  { w: 1024, h: 1024, guide: 'safe' },
-  insideBack:   { w: 1024, h: 1024, guide: 'safe' },
-  rollFlapOut:  { w: 1012, h: 1024, guide: 'safe' },
-  rollFlapIn:   { w: 1012, h: 1024, guide: 'safe' },
-  trayBack:     { w: 1200, h: 1032, guide: 'tray-back' },   // 13.66 : 11.75 exact ratio
-  trayInside:   { w: 1200, h: 1032, guide: 'tray-inside' }, // 13.66 : 11.75 + CD hub target!
-  spineLeft:    { w: 140,  h: 1120, guide: 'safe' },
-  spineRight:   { w: 140,  h: 1120, guide: 'safe' },
-  discFace:     { w: 1024, h: 1024, guide: 'disc' },
-  usbFace:      { w: 880,  h: 346,  guide: 'safe' },
-  cardFront:    { w: 800,  h: 1120, guide: 'safe' },        // 5:7
-  cardBack:     { w: 800,  h: 1120, guide: 'safe' },
-  cardInLeft:   { w: 800,  h: 1120, guide: 'safe' },
-  cardInRight:  { w: 800,  h: 1120, guide: 'card-cd' },
-  broOutLeft:   { w: 560,  h: 1298, guide: 'safe' },        // 3.67:8.5
-  broOutCenter: { w: 560,  h: 1298, guide: 'safe' },
-  broOutRight:  { w: 560,  h: 1298, guide: 'safe' },
-  broInLeft:    { w: 560,  h: 1298, guide: 'safe' },
-  broInCenter:  { w: 560,  h: 1298, guide: 'safe' },
-  broInRight:   { w: 560,  h: 1298, guide: 'safe' },
-  bizFront:     { w: 1050, h: 600,  guide: 'safe' },        // 3.5:2
-  bizBack:      { w: 1050, h: 600,  guide: 'safe' },
+  // trimX / trimY are the exact 5/8" (0.625 in) Mended Heart Music template border+bleed fractions per side
+  front:        { w: 1024, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  insideFront:  { w: 1024, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  bookletBack:  { w: 1024, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  insideBack:   { w: 1024, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  rollFlapOut:  { w: 1012, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  rollFlapIn:   { w: 1012, h: 1024, guide: 'safe',        trimX: 0.625 / 6.0,   trimY: 0.625 / 6.0 },
+  trayBack:     { w: 1200, h: 1032, guide: 'tray-back',   trimX: 375 / 4276,    trimY: 375 / 3526 }, // 5/8" on 7.127"x5.877"
+  trayInside:   { w: 1200, h: 1032, guide: 'tray-inside', trimX: 375 / 4276,    trimY: 375 / 3526 },
+  spineLeft:    { w: 140,  h: 1120, guide: 'safe',        trimX: 0,             trimY: 375 / 3526 },
+  spineRight:   { w: 140,  h: 1120, guide: 'safe',        trimX: 0,             trimY: 375 / 3526 },
+  discFace:     { w: 1024, h: 1024, guide: 'disc',        trimX: 0,             trimY: 0, skipAutoTrim: true }, // Excluded per Kenny
+  usbFace:      { w: 880,  h: 346,  guide: 'safe',        trimX: 0,             trimY: 0, skipAutoTrim: true },
+  cardFront:    { w: 800,  h: 1120, guide: 'safe',        trimX: 0.625 / 6.25,  trimY: 0.625 / 8.25 }, // 5x7 + 5/8"
+  cardBack:     { w: 800,  h: 1120, guide: 'safe',        trimX: 0.625 / 6.25,  trimY: 0.625 / 8.25 },
+  cardInLeft:   { w: 800,  h: 1120, guide: 'safe',        trimX: 0.625 / 6.25,  trimY: 0.625 / 8.25 },
+  cardInRight:  { w: 800,  h: 1120, guide: 'card-cd',     trimX: 0.625 / 6.25,  trimY: 0.625 / 8.25 },
+  broOutLeft:   { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  broOutCenter: { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  broOutRight:  { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  broInLeft:    { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  broInCenter:  { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  broInRight:   { w: 560,  h: 1298, guide: 'safe',        trimX: 0.625 / 4.92,  trimY: 0.625 / 9.75 },
+  bizFront:     { w: 1050, h: 600,  guide: 'safe',        trimX: 0.625 / 4.75,  trimY: 0.625 / 3.25 }, // 3.5x2 + 5/8"
+  bizBack:      { w: 1050, h: 600,  guide: 'safe',        trimX: 0.625 / 4.75,  trimY: 0.625 / 3.25 },
 };
+
+// Exact 5/8" (0.625 in) margin fractions for full multi-panel spreads
+export const SPREAD_TRIM_FRACTIONS = {
+  'jewel-4':       { trimX: 0.625 / 10.75, trimY: 0.625 / 6.0 },   // 9.5"x4.75" + 5/8" each side
+  'jewel-6':       { trimX: 375 / 9270,    trimY: 375 / 3600 },    // 14.2"x4.75" + 5/8" each side
+  'greeting-card': { trimX: 0.625 / 11.25, trimY: 0.625 / 8.25 },  // 10"x7" + 5/8" each side
+  brochure:        { trimX: 0.625 / 12.25, trimY: 0.625 / 9.75 },  // 11"x8.5" + 5/8" each side
+  trayFull:        { trimX: 375 / 4276,    trimY: 375 / 3526 },    // 5.877"x4.625" + 5/8" each side
+};
+
+/**
+ * Return a trimmed Canvas/Image stripping fractional margins (trimX on left/right, trimY on top/bottom).
+ */
+export function trimImageMargins(img, trimX, trimY) {
+  if (!trimX && !trimY) return img;
+  const sx = Math.round(img.width * trimX);
+  const sy = Math.round(img.height * trimY);
+  const sw = Math.max(1, img.width - sx * 2);
+  const sh = Math.max(1, img.height - sy * 2);
+  const c = document.createElement('canvas');
+  c.width = sw;
+  c.height = sh;
+  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  return c;
+}
 
 export function defaultCropParams() {
   return { zoom: 1.0, scaleX: 1.0, scaleY: 1.0, panX: 0.0, panY: 0.0, rotate: 0, bg: '#101216' };

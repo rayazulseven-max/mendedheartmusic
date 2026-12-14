@@ -4,6 +4,8 @@ import { buildDefaultTextures } from './placeholders.js';
 import { generateClientProofHtml, downloadTextFile, downloadDataUrl } from './exporter.js';
 import {
   SLOT_SPECS,
+  SPREAD_TRIM_FRACTIONS,
+  trimImageMargins,
   defaultCropParams,
   renderCroppedDataUrl,
   drawTransformedImage,
@@ -96,10 +98,12 @@ const state = {
   usbFinish: 'matte-black',
   paperFinish: 'matte',
   showGreetingDisc: true,
+  autoTrimBorder: true, // Auto-strip 5/8" MHM template white border & bleed (excludes CD)
   backdrop: 'dark',
   textures: { ...defaultTextures },
-  rawSources: {}, // slotKey -> HTMLImageElement
-  cropParams: {}, // slotKey -> { zoom, scaleX, scaleY, panX, panY, rotate, bg }
+  rawOriginal: {}, // slotKey -> untouched HTMLImageElement (before 5/8" trim, so toggling trim works live!)
+  rawSources: {},  // slotKey -> HTMLImageElement/Canvas after optional 5/8" trim
+  cropParams: {},  // slotKey -> { zoom, scaleX, scaleY, panX, panY, rotate, bg }
   customUploaded: {}, // slotKey -> filename
 };
 
@@ -118,25 +122,35 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// --- Upload & Auto Cover-Crop ---
+// --- Upload & Auto Cover-Crop (with optional 5/8" MHM template border & bleed auto-trim) ---
+function getEffectiveSource(slotKey, origImg) {
+  const spec = SLOT_SPECS[slotKey];
+  if (state.autoTrimBorder && spec && !spec.skipAutoTrim && (spec.trimX || spec.trimY)) {
+    return trimImageMargins(origImg, spec.trimX, spec.trimY);
+  }
+  return origImg;
+}
+
 async function applyUploadedFileToSlot(slotKey, file) {
   const rawUrl = await readFileAsDataUrl(file);
-  const img = await loadImageFromUrl(rawUrl);
-  state.rawSources[slotKey] = img;
+  const origImg = await loadImageFromUrl(rawUrl);
+  state.rawOriginal[slotKey] = origImg;
+  const effSrc = getEffectiveSource(slotKey, origImg);
+  state.rawSources[slotKey] = effSrc;
   const params = defaultCropParams();
   if (slotKey === 'trayInside') {
     params.panX = 0.48 / 13.66;
     params.zoom = 1.07;
   }
   state.cropParams[slotKey] = params;
-  const croppedUrl = renderCroppedDataUrl(img, slotKey, params);
+  const croppedUrl = renderCroppedDataUrl(effSrc, slotKey, params);
   state.textures[slotKey] = croppedUrl;
   state.customUploaded[slotKey] = file.name;
   studio.setTexture(slotKey, croppedUrl);
 }
 
-// --- Smart Horizontal Spread Slicer ---
-function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
+// --- Smart Horizontal Spread Slicer (trims 5/8" outer border first if autoTrimBorder is ON) ---
+function sliceSpreadFile(file, panelCount, cfgKey, maxPanelDim = 1100) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -144,8 +158,10 @@ function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
       const img = new Image();
       img.onerror = reject;
       img.onload = () => {
-        const pw = img.width / panelCount;
-        const ph = img.height;
+        const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS[cfgKey] : null;
+        const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
+        const pw = src.width / panelCount;
+        const ph = src.height;
         const outW = Math.min(maxPanelDim, Math.round(pw));
         const outH = Math.round((outW / pw) * ph);
         const results = [];
@@ -154,10 +170,48 @@ function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
           c.width = outW;
           c.height = outH;
           const ctx = c.getContext('2d');
-          ctx.drawImage(img, i * pw, 0, pw, ph, 0, 0, outW, outH);
+          ctx.drawImage(src, i * pw, 0, pw, ph, 0, 0, outW, outH);
           results.push(c.toDataURL('image/jpeg', 0.9));
         }
         resolve(results);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// --- Full Outside Tray Card Auto-Slicer (trims 5/8" border + splits Left Spine, Back, Right Spine!) ---
+function sliceFullTrayFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const tf = state.autoTrimBorder ? SPREAD_TRIM_FRACTIONS.trayFull : null;
+        const src = tf ? trimImageMargins(img, tf.trimX, tf.trimY) : img;
+        // Exact tray proportions after 5/8" trim: Left Spine (150/3527), Main Back (3227/3527), Right Spine (150/3527)
+        const spFrac = 150 / 3527;
+        const spW = Math.round(src.width * spFrac);
+        const mainW = src.width - spW * 2;
+        const h = src.height;
+
+        const cropRect = (x, w, maxW) => {
+          const outW = Math.min(maxW, w);
+          const outH = Math.round((outW / w) * h);
+          const c = document.createElement('canvas');
+          c.width = outW;
+          c.height = outH;
+          c.getContext('2d').drawImage(src, x, 0, w, h, 0, 0, outW, outH);
+          return c.toDataURL('image/jpeg', 0.92);
+        };
+        resolve({
+          spineLeft: cropRect(0, spW, 180),
+          trayBack: cropRect(spW, mainW, 1200),
+          spineRight: cropRect(spW + mainW, spW, 180),
+        });
       };
       img.src = reader.result;
     };
@@ -224,10 +278,11 @@ function renderUploadSlots() {
       const input = slot.querySelector('input');
       slot.onclick = () => input.click();
       const handleSpread = async (file) => {
-        const slices = await sliceSpreadFile(file, count);
+        const slices = await sliceSpreadFile(file, count, state.config);
         for (let idx = 0; idx < targetKeys.length; idx++) {
           const k = targetKeys[idx];
           const sliceImg = await loadImageFromUrl(slices[idx]);
+          delete state.rawOriginal[k];
           state.rawSources[k] = sliceImg;
           state.cropParams[k] = defaultCropParams();
           const url = renderCroppedDataUrl(sliceImg, k, state.cropParams[k]);
@@ -237,7 +292,7 @@ function renderUploadSlots() {
         }
         renderUploadSlots();
         populateAdvSlotSelect();
-        showToast(`Sliced ${count} panels from ${file.name}`);
+        showToast(`Sliced ${count} panels${state.autoTrimBorder ? ' (5/8" trimmed)' : ''}`);
       };
       input.onchange = () => input.files[0] && handleSpread(input.files[0]);
       slot.ondragover = (e) => { e.preventDefault(); slot.classList.add('dragover'); };
@@ -252,6 +307,47 @@ function renderUploadSlots() {
 
     spreadWrap.appendChild(makeSpreadBtn(`Auto-Split Outside Spread (${count} panels)`, outHint, outKeys));
     spreadWrap.appendChild(makeSpreadBtn(`Auto-Split Inside Spread (${count} panels)`, inHint, inKeys));
+  }
+
+  // Full Outside Tray Card Auto-Slicer (for all Jewel Case modes)
+  if (state.config.startsWith('jewel-')) {
+    const traySlot = document.createElement('div');
+    traySlot.className = 'upload-slot';
+    traySlot.style.marginBottom = '8px';
+    traySlot.innerHTML = `
+      <div class="slot-meta">
+        <div class="slot-name">Auto-Split Full Outside Tray Card</div>
+        <div class="slot-hint">Trims 5/8&quot; + splits Left Spine, Back &amp; Right Spine</div>
+      </div>
+      <input type="file" accept="image/*" />
+    `;
+    const input = traySlot.querySelector('input');
+    traySlot.onclick = () => input.click();
+    const handleTray = async (file) => {
+      const parts = await sliceFullTrayFile(file);
+      for (const k of ['spineLeft', 'trayBack', 'spineRight']) {
+        const partImg = await loadImageFromUrl(parts[k]);
+        delete state.rawOriginal[k];
+        state.rawSources[k] = partImg;
+        state.cropParams[k] = defaultCropParams();
+        const url = renderCroppedDataUrl(partImg, k, state.cropParams[k]);
+        state.textures[k] = url;
+        state.customUploaded[k] = file.name;
+        studio.setTexture(k, url);
+      }
+      renderUploadSlots();
+      populateAdvSlotSelect();
+      showToast('Split Spines + Back Tray Card!');
+    };
+    input.onchange = () => input.files[0] && handleTray(input.files[0]);
+    traySlot.ondragover = (e) => { e.preventDefault(); traySlot.classList.add('dragover'); };
+    traySlot.ondragleave = () => traySlot.classList.remove('dragover');
+    traySlot.ondrop = (e) => {
+      e.preventDefault();
+      traySlot.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) handleTray(e.dataTransfer.files[0]);
+    };
+    spreadWrap.appendChild(traySlot);
   }
 
   const slots = SLOTS_BY_CONFIG[state.config] || [];
@@ -286,6 +382,7 @@ function renderUploadSlots() {
       resetBtn.onclick = (e) => {
         e.stopPropagation();
         delete state.customUploaded[s.key];
+        delete state.rawOriginal[s.key];
         delete state.rawSources[s.key];
         delete state.cropParams[s.key];
         const freshDefaults = buildDefaultTextures(state.brand);
@@ -438,6 +535,24 @@ document.querySelectorAll('#bg-pills .pill').forEach((p) => {
     document.body.classList.remove('bg-warm', 'bg-light');
     if (state.backdrop === 'warm') document.body.classList.add('bg-warm');
     if (state.backdrop === 'light') document.body.classList.add('bg-light');
+  };
+});
+
+// --- Auto-Trim 5/8" MHM Template Border Toggle (re-applies live to single-panel uploads!) ---
+document.querySelectorAll('#autotrim-pills .pill').forEach((p) => {
+  p.onclick = () => {
+    document.querySelectorAll('#autotrim-pills .pill').forEach((x) => x.classList.remove('active'));
+    p.classList.add('active');
+    state.autoTrimBorder = p.dataset.trim === 'on';
+    for (const [k, origImg] of Object.entries(state.rawOriginal)) {
+      const eff = getEffectiveSource(k, origImg);
+      state.rawSources[k] = eff;
+      const url = renderCroppedDataUrl(eff, k, state.cropParams[k] || defaultCropParams());
+      state.textures[k] = url;
+      studio.setTexture(k, url);
+    }
+    renderUploadSlots();
+    showToast(state.autoTrimBorder ? 'Auto-Trim 5/8" border ON' : 'Auto-Trim OFF (raw artwork)');
   };
 });
 
