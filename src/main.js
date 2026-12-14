@@ -22,7 +22,6 @@ const CONFIG_LABELS = {
   'business-card': '2" × 3.5" Horizontal Business Card',
 };
 
-// Slot definitions per packaging configuration
 const SLOTS_BY_CONFIG = {
   'jewel-2': [
     { key: 'front', name: 'Front Cover', hint: 'Square 120×120mm' },
@@ -99,9 +98,9 @@ const state = {
   showGreetingDisc: true,
   backdrop: 'dark',
   textures: { ...defaultTextures },
-  rawSources: {}, // slotKey -> HTMLImageElement (original uncropped upload for non-destructive Adjust/Crop)
-  cropParams: {}, // slotKey -> { zoom, panX, panY, rotate, bg }
-  customUploaded: {}, // tracks which slots have custom user uploads
+  rawSources: {}, // slotKey -> HTMLImageElement
+  cropParams: {}, // slotKey -> { zoom, scaleX, scaleY, panX, panY, rotate, bg }
+  customUploaded: {}, // slotKey -> filename
 };
 
 // --- Init 3D Scene ---
@@ -116,19 +115,18 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// --- Render an uploaded file into a slot using exact aspect-ratio cover-crop (zero stretching!) ---
+// --- Upload & Auto Cover-Crop ---
 async function applyUploadedFileToSlot(slotKey, file) {
   const rawUrl = await readFileAsDataUrl(file);
   const img = await loadImageFromUrl(rawUrl);
   state.rawSources[slotKey] = img;
-  // For Inside Tray Card, auto-center slightly onto the CD hub (+3.5% X) by default!
   const params = defaultCropParams();
   if (slotKey === 'trayInside') {
-    params.panX = 0.48 / 13.66; // aligns image center to the CD hub!
-    params.zoom = 1.07; // slight extra zoom so left edge stays 100% covered when shifted right
+    params.panX = 0.48 / 13.66;
+    params.zoom = 1.07;
   }
   state.cropParams[slotKey] = params;
   const croppedUrl = renderCroppedDataUrl(img, slotKey, params);
@@ -137,7 +135,7 @@ async function applyUploadedFileToSlot(slotKey, file) {
   studio.setTexture(slotKey, croppedUrl);
 }
 
-// --- Smart Horizontal Spread Slicer (2-panel or 3-panel spread -> individual panel dataURLs) ---
+// --- Smart Horizontal Spread Slicer ---
 function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -157,7 +155,7 @@ function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
           c.height = outH;
           const ctx = c.getContext('2d');
           ctx.drawImage(img, i * pw, 0, pw, ph, 0, 0, outW, outH);
-          results.push(c.toDataURL('image/jpeg', 0.88));
+          results.push(c.toDataURL('image/jpeg', 0.9));
         }
         resolve(results);
       };
@@ -167,14 +165,13 @@ function sliceSpreadFile(file, panelCount, maxPanelDim = 1100) {
   });
 }
 
-// --- Render Dynamic Upload Slots & Smart Spread Slicers ---
+// --- Render Dynamic Upload Slots ---
 function renderUploadSlots() {
   const spreadWrap = document.getElementById('spread-slicer-wrap');
   const listEl = document.getElementById('upload-list');
   spreadWrap.innerHTML = '';
   listEl.innerHTML = '';
 
-  // Smart Spread Auto-Slicer for 4-panel, 6-panel, Greeting Card (2-panel), and Tri-Fold Brochure (3-panel)
   const spreadDefs = {
     'jewel-4': {
       count: 2,
@@ -208,7 +205,6 @@ function renderUploadSlots() {
 
   if (spreadDefs[state.config]) {
     const { count, outKeys, inKeys, outHint, inHint } = spreadDefs[state.config];
-
     const banner = document.createElement('div');
     banner.className = 'spread-banner';
     banner.innerHTML = `<strong>Quick Auto-Split:</strong> Drop a full ${count}-panel spread below to auto-slice, or upload individual panels.`;
@@ -240,6 +236,7 @@ function renderUploadSlots() {
           studio.setTexture(k, url);
         }
         renderUploadSlots();
+        populateAdvSlotSelect();
         showToast(`Sliced ${count} panels from ${file.name}`);
       };
       input.onchange = () => input.files[0] && handleSpread(input.files[0]);
@@ -257,7 +254,6 @@ function renderUploadSlots() {
     spreadWrap.appendChild(makeSpreadBtn(`Auto-Split Inside Spread (${count} panels)`, inHint, inKeys));
   }
 
-  // Individual Panel Slots
   const slots = SLOTS_BY_CONFIG[state.config] || [];
   for (const s of slots) {
     const slot = document.createElement('div');
@@ -280,14 +276,12 @@ function renderUploadSlots() {
       if (e.target === resetBtn || e.target === adjustBtn) return;
       input.click();
     };
-
     if (adjustBtn) {
       adjustBtn.onclick = (e) => {
         e.stopPropagation();
         openCropModal(s.key, s.name);
       };
     }
-
     if (resetBtn) {
       resetBtn.onclick = (e) => {
         e.stopPropagation();
@@ -298,15 +292,16 @@ function renderUploadSlots() {
         state.textures[s.key] = freshDefaults[s.key];
         studio.setTexture(s.key, state.textures[s.key]);
         renderUploadSlots();
+        populateAdvSlotSelect();
       };
     }
 
     const handleFile = async (file) => {
       await applyUploadedFileToSlot(s.key, file);
       renderUploadSlots();
+      populateAdvSlotSelect();
       showToast(`Updated ${s.name}`);
     };
-
     input.onchange = () => input.files[0] && handleFile(input.files[0]);
     slot.ondragover = (e) => { e.preventDefault(); slot.classList.add('dragover'); };
     slot.ondragleave = () => slot.classList.remove('dragover');
@@ -315,7 +310,6 @@ function renderUploadSlots() {
       slot.classList.remove('dragover');
       if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
     };
-
     listEl.appendChild(slot);
   }
 }
@@ -339,12 +333,10 @@ function syncUI() {
   document.getElementById('print-custom-opts').classList.toggle('hidden', !isPrint);
   document.getElementById('greeting-disc-opt').classList.toggle('hidden', !isGreeting);
 
-  // HUD mode buttons
   document.getElementById('btn-mode-case').classList.toggle('hidden', !isJewel);
   document.getElementById('btn-mode-booklet').classList.toggle('hidden', !isJewel);
   document.getElementById('mode-divider').classList.toggle('hidden', !isJewel);
 
-  // Show fold controls for Brochure directly; show case/card controls otherwise
   if (isBrochure) {
     document.getElementById('case-controls').classList.add('hidden');
     document.getElementById('booklet-controls').classList.remove('hidden');
@@ -353,7 +345,6 @@ function syncUI() {
     document.getElementById('booklet-controls').classList.add('hidden');
   }
 
-  // Spine & Lid / Lift buttons per mode
   document.getElementById('btn-spine-l').classList.toggle('hidden', isGreeting || isBiz);
   document.getElementById('btn-spine-r').classList.toggle('hidden', !isJewel);
   document.getElementById('btn-lid').classList.toggle('hidden', isBiz);
@@ -378,273 +369,13 @@ document.querySelectorAll('#config-grid .config-btn').forEach((btn) => {
     btn.classList.add('active');
     state.config = btn.dataset.cfg;
     studio.setConfig(state.config);
-    // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
-// =========================================================================
-const cropModal = document.getElementById('crop-modal');
-const cropCanvas = document.getElementById('crop-canvas');
-const cropCtx = cropCanvas.getContext('2d');
-const slZoom = document.getElementById('crop-zoom');
-const slX = document.getElementById('crop-x');
-const slY = document.getElementById('crop-y');
-const slRot = document.getElementById('crop-rot');
-const valZoom = document.getElementById('crop-zoom-val');
-const valX = document.getElementById('crop-x-val');
-const valY = document.getElementById('crop-y-val');
-const valRot = document.getElementById('crop-rot-val');
-const btnSnapHub = document.getElementById('btn-crop-center-hub');
-
-let activeCropKey = null;
-let draftCrop = null;
-let isDraggingCrop = false;
-let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-
-function openCropModal(slotKey, slotName) {
-  const img = state.rawSources[slotKey];
-  if (!img) return;
-  activeCropKey = slotKey;
-  draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
-
-  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
-  const scale = Math.min(560 / spec.w, 345 / spec.h);
-  cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
-  cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
-
-  document.getElementById('crop-title').textContent = `Adjust & Crop — ${slotName}`;
-  btnSnapHub.classList.toggle('hidden', slotKey !== 'trayInside');
-
-  syncCropSliders();
-  renderCropPreview();
-  cropModal.classList.remove('hidden');
-}
-
-function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
-  valZoom.textContent = `${slZoom.value}%`;
-  valX.textContent = `${slX.value}%`;
-  valY.textContent = `${slY.value}%`;
-  valRot.textContent = `${slRot.value}°`;
-}
-
-function renderCropPreview() {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  const spec = SLOT_SPECS[activeCropKey] || { guide: 'safe' };
-  drawTransformedImage(cropCtx, state.rawSources[activeCropKey], cropCanvas.width, cropCanvas.height, draftCrop);
-  drawAlignmentGuides(cropCtx, cropCanvas.width, cropCanvas.height, spec.guide);
-}
-
-slZoom.oninput = () => { draftCrop.zoom = Number(slZoom.value) / 100; valZoom.textContent = `${slZoom.value}%`; renderCropPreview(); };
-slX.oninput = () => { draftCrop.panX = Number(slX.value) / 100; valX.textContent = `${slX.value}%`; renderCropPreview(); };
-slY.oninput = () => { draftCrop.panY = Number(slY.value) / 100; valY.textContent = `${slY.value}%`; renderCropPreview(); };
-slRot.oninput = () => { draftCrop.rotate = Number(slRot.value); valRot.textContent = `${slRot.value}°`; renderCropPreview(); };
-
-cropCanvas.addEventListener('pointerdown', (e) => {
-  isDraggingCrop = true;
-  cropCanvas.setPointerCapture(e.pointerId);
-  dragStart = { x: e.clientX, y: e.clientY, panX: draftCrop.panX, panY: draftCrop.panY };
-});
-cropCanvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCrop) return;
-  const rect = cropCanvas.getBoundingClientRect();
-  const dx = (e.clientX - dragStart.x) / rect.width;
-  const dy = (e.clientY - dragStart.y) / rect.height;
-  draftCrop.panX = Math.max(-0.5, Math.min(0.5, dragStart.panX + dx));
-  draftCrop.panY = Math.max(-0.5, Math.min(0.5, dragStart.panY + dy));
-  syncCropSliders();
-  renderCropPreview();
-});
-cropCanvas.addEventListener('pointerup', () => { isDraggingCrop = false; });
-cropCanvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.06 : -0.06;
-  draftCrop.zoom = Math.max(0.5, Math.min(3.0, draftCrop.zoom + delta));
-  syncCropSliders();
-  renderCropPreview();
-}, { passive: false });
-
-document.getElementById('btn-crop-rot-l').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate - 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-rot-r').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate + 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-btnSnapHub.onclick = () => {
-  draftCrop.panX = 0.48 / 13.66;
-  draftCrop.panY = 0;
-  if (draftCrop.zoom < 1.07) draftCrop.zoom = 1.07;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-reset').onclick = () => {
-  draftCrop = defaultCropParams();
-  syncCropSliders();
-  renderCropPreview();
-};
-
-function closeCropModal() {
-  cropModal.classList.add('hidden');
-  activeCropKey = null;
-}
-document.getElementById('btn-crop-close-x').onclick = closeCropModal;
-cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
-
-document.getElementById('btn-crop-apply').onclick = () => {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
-  renderUploadSlots();
-  closeCropModal();
-  syncAdvDrawerValues();
-  showToast('Crop & alignment applied!');
-};
-
-// =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
-// =========================================================================
-const advDrawer = document.getElementById('adv-drawer');
-const btnToggleAdv = document.getElementById('btn-toggle-adv');
-const advSelect = document.getElementById('adv-slot-select');
-const advSlidersWrap = document.getElementById('adv-sliders-wrap');
-const advEmptyMsg = document.getElementById('adv-empty-msg');
-
-const advZoom = document.getElementById('adv-zoom');
-const advX = document.getElementById('adv-x');
-const advY = document.getElementById('adv-y');
-const advSX = document.getElementById('adv-sx');
-const advSY = document.getElementById('adv-sy');
-const advRot = document.getElementById('adv-rot');
-
-function populateAdvSlotSelect() {
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const prev = advSelect.value;
-  advSelect.innerHTML = '';
-  for (const s of slots) {
-    const opt = document.createElement('option');
-    opt.value = s.key;
-    opt.textContent = state.customUploaded[s.key] ? `${s.name} (Uploaded)` : s.name;
-    advSelect.appendChild(opt);
-  }
-  if (slots.some((s) => s.key === prev)) {
-    advSelect.value = prev;
-  } else if (slots.some((s) => s.key === 'trayInside')) {
-    advSelect.value = 'trayInside';
-  }
-  syncAdvDrawerValues();
-}
-
-function syncAdvDrawerValues() {
-  const key = advSelect.value;
-  const hasRaw = Boolean(state.rawSources[key]);
-  advSlidersWrap.classList.toggle('hidden', !hasRaw);
-  advEmptyMsg.classList.toggle('hidden', hasRaw);
-  if (!hasRaw) return;
-
-  const p = state.cropParams[key] || defaultCropParams();
-  advZoom.value = Math.round((p.zoom || 1) * 100);
-  advX.value = +((p.panX || 0) * 100).toFixed(2);
-  advY.value = +((p.panY || 0) * 100).toFixed(2);
-  advSX.value = Math.round((p.scaleX || 1) * 100);
-  advSY.value = Math.round((p.scaleY || 1) * 100);
-  advRot.value = Math.round(p.rotate || 0);
-
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-}
-
-let liveRenderTimer = null;
-function applyAdvLive() {
-  const key = advSelect.value;
-  const img = state.rawSources[key];
-  if (!img) return;
-  const p = {
-    ...(state.cropParams[key] || defaultCropParams()),
-    zoom: Number(advZoom.value) / 100,
-    panX: Number(advX.value) / 100,
-    panY: Number(advY.value) / 100,
-    scaleX: Number(advSX.value) / 100,
-    scaleY: Number(advSY.value) / 100,
-    rotate: Number(advRot.value),
-  };
-  state.cropParams[key] = p;
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
-  clearTimeout(liveRenderTimer);
-  liveRenderTimer = setTimeout(() => {
-    const url = renderCroppedDataUrl(img, key, p);
-    state.textures[key] = url;
-    studio.setTexture(key, url);
-  }, 45);
-}
-
-for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
-  el.oninput = applyAdvLive;
-}
-
-function nudgeAdv(dx, dy) {
-  advX.value = Math.max(-45, Math.min(45, Number(advX.value) + dx));
-  advY.value = Math.max(-45, Math.min(45, Number(advY.value) + dy));
-  applyAdvLive();
-}
-document.getElementById('adv-nudge-l').onclick = () => nudgeAdv(-0.5, 0);
-document.getElementById('adv-nudge-r').onclick = () => nudgeAdv(0.5, 0);
-document.getElementById('adv-nudge-u').onclick = () => nudgeAdv(0, -0.5);
-document.getElementById('adv-nudge-d').onclick = () => nudgeAdv(0, 0.5);
-
-document.getElementById('adv-reset').onclick = () => {
-  const key = advSelect.value;
-  if (!state.rawSources[key]) return;
-  state.cropParams[key] = defaultCropParams();
-  syncAdvDrawerValues();
-  applyAdvLive();
-};
-
-document.getElementById('adv-open-2d').onclick = () => {
-  const key = advSelect.value;
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const found = slots.find((s) => s.key === key);
-  openCropModal(key, found ? found.name : key);
-};
-
-advSelect.onchange = syncAdvDrawerValues;
-
-btnToggleAdv.onclick = () => {
-  const isOpen = advDrawer.classList.toggle('hidden') === false;
-  btnToggleAdv.classList.toggle('active', isOpen);
-  if (isOpen) populateAdvSlotSelect();
-};
-document.getElementById('btn-adv-close').onclick = () => {
-  advDrawer.classList.add('hidden');
-  btnToggleAdv.classList.remove('active');
-};
-
-syncUI();
+    syncUI();
   };
 });
 
 // --- Project Inputs ---
 document.getElementById('inp-brand').onchange = (e) => {
   state.brand = e.target.value;
-  // Refresh non-uploaded placeholders with updated studio brand
   const fresh = buildDefaultTextures(state.brand);
   for (const k of Object.keys(fresh)) {
     if (!state.customUploaded[k]) {
@@ -652,793 +383,10 @@ document.getElementById('inp-brand').onchange = (e) => {
       studio.setTexture(k, fresh[k]);
     }
   }
-  // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
-// =========================================================================
-const cropModal = document.getElementById('crop-modal');
-const cropCanvas = document.getElementById('crop-canvas');
-const cropCtx = cropCanvas.getContext('2d');
-const slZoom = document.getElementById('crop-zoom');
-const slX = document.getElementById('crop-x');
-const slY = document.getElementById('crop-y');
-const slRot = document.getElementById('crop-rot');
-const valZoom = document.getElementById('crop-zoom-val');
-const valX = document.getElementById('crop-x-val');
-const valY = document.getElementById('crop-y-val');
-const valRot = document.getElementById('crop-rot-val');
-const btnSnapHub = document.getElementById('btn-crop-center-hub');
-
-let activeCropKey = null;
-let draftCrop = null;
-let isDraggingCrop = false;
-let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-
-function openCropModal(slotKey, slotName) {
-  const img = state.rawSources[slotKey];
-  if (!img) return;
-  activeCropKey = slotKey;
-  draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
-
-  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
-  const scale = Math.min(560 / spec.w, 345 / spec.h);
-  cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
-  cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
-
-  document.getElementById('crop-title').textContent = `Adjust & Crop — ${slotName}`;
-  btnSnapHub.classList.toggle('hidden', slotKey !== 'trayInside');
-
-  syncCropSliders();
-  renderCropPreview();
-  cropModal.classList.remove('hidden');
-}
-
-function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
-  valZoom.textContent = `${slZoom.value}%`;
-  valX.textContent = `${slX.value}%`;
-  valY.textContent = `${slY.value}%`;
-  valRot.textContent = `${slRot.value}°`;
-}
-
-function renderCropPreview() {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  const spec = SLOT_SPECS[activeCropKey] || { guide: 'safe' };
-  drawTransformedImage(cropCtx, state.rawSources[activeCropKey], cropCanvas.width, cropCanvas.height, draftCrop);
-  drawAlignmentGuides(cropCtx, cropCanvas.width, cropCanvas.height, spec.guide);
-}
-
-slZoom.oninput = () => { draftCrop.zoom = Number(slZoom.value) / 100; valZoom.textContent = `${slZoom.value}%`; renderCropPreview(); };
-slX.oninput = () => { draftCrop.panX = Number(slX.value) / 100; valX.textContent = `${slX.value}%`; renderCropPreview(); };
-slY.oninput = () => { draftCrop.panY = Number(slY.value) / 100; valY.textContent = `${slY.value}%`; renderCropPreview(); };
-slRot.oninput = () => { draftCrop.rotate = Number(slRot.value); valRot.textContent = `${slRot.value}°`; renderCropPreview(); };
-
-cropCanvas.addEventListener('pointerdown', (e) => {
-  isDraggingCrop = true;
-  cropCanvas.setPointerCapture(e.pointerId);
-  dragStart = { x: e.clientX, y: e.clientY, panX: draftCrop.panX, panY: draftCrop.panY };
-});
-cropCanvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCrop) return;
-  const rect = cropCanvas.getBoundingClientRect();
-  const dx = (e.clientX - dragStart.x) / rect.width;
-  const dy = (e.clientY - dragStart.y) / rect.height;
-  draftCrop.panX = Math.max(-0.5, Math.min(0.5, dragStart.panX + dx));
-  draftCrop.panY = Math.max(-0.5, Math.min(0.5, dragStart.panY + dy));
-  syncCropSliders();
-  renderCropPreview();
-});
-cropCanvas.addEventListener('pointerup', () => { isDraggingCrop = false; });
-cropCanvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.06 : -0.06;
-  draftCrop.zoom = Math.max(0.5, Math.min(3.0, draftCrop.zoom + delta));
-  syncCropSliders();
-  renderCropPreview();
-}, { passive: false });
-
-document.getElementById('btn-crop-rot-l').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate - 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
+  syncUI();
 };
-document.getElementById('btn-crop-rot-r').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate + 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-btnSnapHub.onclick = () => {
-  draftCrop.panX = 0.48 / 13.66;
-  draftCrop.panY = 0;
-  if (draftCrop.zoom < 1.07) draftCrop.zoom = 1.07;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-reset').onclick = () => {
-  draftCrop = defaultCropParams();
-  syncCropSliders();
-  renderCropPreview();
-};
-
-function closeCropModal() {
-  cropModal.classList.add('hidden');
-  activeCropKey = null;
-}
-document.getElementById('btn-crop-close-x').onclick = closeCropModal;
-cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
-
-document.getElementById('btn-crop-apply').onclick = () => {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
-  renderUploadSlots();
-  closeCropModal();
-  syncAdvDrawerValues();
-  showToast('Crop & alignment applied!');
-};
-
-// =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
-// =========================================================================
-const advDrawer = document.getElementById('adv-drawer');
-const btnToggleAdv = document.getElementById('btn-toggle-adv');
-const advSelect = document.getElementById('adv-slot-select');
-const advSlidersWrap = document.getElementById('adv-sliders-wrap');
-const advEmptyMsg = document.getElementById('adv-empty-msg');
-
-const advZoom = document.getElementById('adv-zoom');
-const advX = document.getElementById('adv-x');
-const advY = document.getElementById('adv-y');
-const advSX = document.getElementById('adv-sx');
-const advSY = document.getElementById('adv-sy');
-const advRot = document.getElementById('adv-rot');
-
-function populateAdvSlotSelect() {
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const prev = advSelect.value;
-  advSelect.innerHTML = '';
-  for (const s of slots) {
-    const opt = document.createElement('option');
-    opt.value = s.key;
-    opt.textContent = state.customUploaded[s.key] ? `${s.name} (Uploaded)` : s.name;
-    advSelect.appendChild(opt);
-  }
-  if (slots.some((s) => s.key === prev)) {
-    advSelect.value = prev;
-  } else if (slots.some((s) => s.key === 'trayInside')) {
-    advSelect.value = 'trayInside';
-  }
-  syncAdvDrawerValues();
-}
-
-function syncAdvDrawerValues() {
-  const key = advSelect.value;
-  const hasRaw = Boolean(state.rawSources[key]);
-  advSlidersWrap.classList.toggle('hidden', !hasRaw);
-  advEmptyMsg.classList.toggle('hidden', hasRaw);
-  if (!hasRaw) return;
-
-  const p = state.cropParams[key] || defaultCropParams();
-  advZoom.value = Math.round((p.zoom || 1) * 100);
-  advX.value = +((p.panX || 0) * 100).toFixed(2);
-  advY.value = +((p.panY || 0) * 100).toFixed(2);
-  advSX.value = Math.round((p.scaleX || 1) * 100);
-  advSY.value = Math.round((p.scaleY || 1) * 100);
-  advRot.value = Math.round(p.rotate || 0);
-
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-}
-
-let liveRenderTimer = null;
-function applyAdvLive() {
-  const key = advSelect.value;
-  const img = state.rawSources[key];
-  if (!img) return;
-  const p = {
-    ...(state.cropParams[key] || defaultCropParams()),
-    zoom: Number(advZoom.value) / 100,
-    panX: Number(advX.value) / 100,
-    panY: Number(advY.value) / 100,
-    scaleX: Number(advSX.value) / 100,
-    scaleY: Number(advSY.value) / 100,
-    rotate: Number(advRot.value),
-  };
-  state.cropParams[key] = p;
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
-  clearTimeout(liveRenderTimer);
-  liveRenderTimer = setTimeout(() => {
-    const url = renderCroppedDataUrl(img, key, p);
-    state.textures[key] = url;
-    studio.setTexture(key, url);
-  }, 45);
-}
-
-for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
-  el.oninput = applyAdvLive;
-}
-
-function nudgeAdv(dx, dy) {
-  advX.value = Math.max(-45, Math.min(45, Number(advX.value) + dx));
-  advY.value = Math.max(-45, Math.min(45, Number(advY.value) + dy));
-  applyAdvLive();
-}
-document.getElementById('adv-nudge-l').onclick = () => nudgeAdv(-0.5, 0);
-document.getElementById('adv-nudge-r').onclick = () => nudgeAdv(0.5, 0);
-document.getElementById('adv-nudge-u').onclick = () => nudgeAdv(0, -0.5);
-document.getElementById('adv-nudge-d').onclick = () => nudgeAdv(0, 0.5);
-
-document.getElementById('adv-reset').onclick = () => {
-  const key = advSelect.value;
-  if (!state.rawSources[key]) return;
-  state.cropParams[key] = defaultCropParams();
-  syncAdvDrawerValues();
-  applyAdvLive();
-};
-
-document.getElementById('adv-open-2d').onclick = () => {
-  const key = advSelect.value;
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const found = slots.find((s) => s.key === key);
-  openCropModal(key, found ? found.name : key);
-};
-
-advSelect.onchange = syncAdvDrawerValues;
-
-btnToggleAdv.onclick = () => {
-  const isOpen = advDrawer.classList.toggle('hidden') === false;
-  btnToggleAdv.classList.toggle('active', isOpen);
-  if (isOpen) populateAdvSlotSelect();
-};
-document.getElementById('btn-adv-close').onclick = () => {
-  advDrawer.classList.add('hidden');
-  btnToggleAdv.classList.remove('active');
-};
-
-syncUI();
-};
-document.getElementById('inp-title').oninput = (e) => {
-  state.projectTitle = e.target.value;
-  // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
-// =========================================================================
-const cropModal = document.getElementById('crop-modal');
-const cropCanvas = document.getElementById('crop-canvas');
-const cropCtx = cropCanvas.getContext('2d');
-const slZoom = document.getElementById('crop-zoom');
-const slX = document.getElementById('crop-x');
-const slY = document.getElementById('crop-y');
-const slRot = document.getElementById('crop-rot');
-const valZoom = document.getElementById('crop-zoom-val');
-const valX = document.getElementById('crop-x-val');
-const valY = document.getElementById('crop-y-val');
-const valRot = document.getElementById('crop-rot-val');
-const btnSnapHub = document.getElementById('btn-crop-center-hub');
-
-let activeCropKey = null;
-let draftCrop = null;
-let isDraggingCrop = false;
-let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-
-function openCropModal(slotKey, slotName) {
-  const img = state.rawSources[slotKey];
-  if (!img) return;
-  activeCropKey = slotKey;
-  draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
-
-  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
-  const scale = Math.min(560 / spec.w, 345 / spec.h);
-  cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
-  cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
-
-  document.getElementById('crop-title').textContent = `Adjust & Crop — ${slotName}`;
-  btnSnapHub.classList.toggle('hidden', slotKey !== 'trayInside');
-
-  syncCropSliders();
-  renderCropPreview();
-  cropModal.classList.remove('hidden');
-}
-
-function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
-  valZoom.textContent = `${slZoom.value}%`;
-  valX.textContent = `${slX.value}%`;
-  valY.textContent = `${slY.value}%`;
-  valRot.textContent = `${slRot.value}°`;
-}
-
-function renderCropPreview() {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  const spec = SLOT_SPECS[activeCropKey] || { guide: 'safe' };
-  drawTransformedImage(cropCtx, state.rawSources[activeCropKey], cropCanvas.width, cropCanvas.height, draftCrop);
-  drawAlignmentGuides(cropCtx, cropCanvas.width, cropCanvas.height, spec.guide);
-}
-
-slZoom.oninput = () => { draftCrop.zoom = Number(slZoom.value) / 100; valZoom.textContent = `${slZoom.value}%`; renderCropPreview(); };
-slX.oninput = () => { draftCrop.panX = Number(slX.value) / 100; valX.textContent = `${slX.value}%`; renderCropPreview(); };
-slY.oninput = () => { draftCrop.panY = Number(slY.value) / 100; valY.textContent = `${slY.value}%`; renderCropPreview(); };
-slRot.oninput = () => { draftCrop.rotate = Number(slRot.value); valRot.textContent = `${slRot.value}°`; renderCropPreview(); };
-
-cropCanvas.addEventListener('pointerdown', (e) => {
-  isDraggingCrop = true;
-  cropCanvas.setPointerCapture(e.pointerId);
-  dragStart = { x: e.clientX, y: e.clientY, panX: draftCrop.panX, panY: draftCrop.panY };
-});
-cropCanvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCrop) return;
-  const rect = cropCanvas.getBoundingClientRect();
-  const dx = (e.clientX - dragStart.x) / rect.width;
-  const dy = (e.clientY - dragStart.y) / rect.height;
-  draftCrop.panX = Math.max(-0.5, Math.min(0.5, dragStart.panX + dx));
-  draftCrop.panY = Math.max(-0.5, Math.min(0.5, dragStart.panY + dy));
-  syncCropSliders();
-  renderCropPreview();
-});
-cropCanvas.addEventListener('pointerup', () => { isDraggingCrop = false; });
-cropCanvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.06 : -0.06;
-  draftCrop.zoom = Math.max(0.5, Math.min(3.0, draftCrop.zoom + delta));
-  syncCropSliders();
-  renderCropPreview();
-}, { passive: false });
-
-document.getElementById('btn-crop-rot-l').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate - 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-rot-r').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate + 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-btnSnapHub.onclick = () => {
-  draftCrop.panX = 0.48 / 13.66;
-  draftCrop.panY = 0;
-  if (draftCrop.zoom < 1.07) draftCrop.zoom = 1.07;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-reset').onclick = () => {
-  draftCrop = defaultCropParams();
-  syncCropSliders();
-  renderCropPreview();
-};
-
-function closeCropModal() {
-  cropModal.classList.add('hidden');
-  activeCropKey = null;
-}
-document.getElementById('btn-crop-close-x').onclick = closeCropModal;
-cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
-
-document.getElementById('btn-crop-apply').onclick = () => {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
-  renderUploadSlots();
-  closeCropModal();
-  syncAdvDrawerValues();
-  showToast('Crop & alignment applied!');
-};
-
-// =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
-// =========================================================================
-const advDrawer = document.getElementById('adv-drawer');
-const btnToggleAdv = document.getElementById('btn-toggle-adv');
-const advSelect = document.getElementById('adv-slot-select');
-const advSlidersWrap = document.getElementById('adv-sliders-wrap');
-const advEmptyMsg = document.getElementById('adv-empty-msg');
-
-const advZoom = document.getElementById('adv-zoom');
-const advX = document.getElementById('adv-x');
-const advY = document.getElementById('adv-y');
-const advSX = document.getElementById('adv-sx');
-const advSY = document.getElementById('adv-sy');
-const advRot = document.getElementById('adv-rot');
-
-function populateAdvSlotSelect() {
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const prev = advSelect.value;
-  advSelect.innerHTML = '';
-  for (const s of slots) {
-    const opt = document.createElement('option');
-    opt.value = s.key;
-    opt.textContent = state.customUploaded[s.key] ? `${s.name} (Uploaded)` : s.name;
-    advSelect.appendChild(opt);
-  }
-  if (slots.some((s) => s.key === prev)) {
-    advSelect.value = prev;
-  } else if (slots.some((s) => s.key === 'trayInside')) {
-    advSelect.value = 'trayInside';
-  }
-  syncAdvDrawerValues();
-}
-
-function syncAdvDrawerValues() {
-  const key = advSelect.value;
-  const hasRaw = Boolean(state.rawSources[key]);
-  advSlidersWrap.classList.toggle('hidden', !hasRaw);
-  advEmptyMsg.classList.toggle('hidden', hasRaw);
-  if (!hasRaw) return;
-
-  const p = state.cropParams[key] || defaultCropParams();
-  advZoom.value = Math.round((p.zoom || 1) * 100);
-  advX.value = +((p.panX || 0) * 100).toFixed(2);
-  advY.value = +((p.panY || 0) * 100).toFixed(2);
-  advSX.value = Math.round((p.scaleX || 1) * 100);
-  advSY.value = Math.round((p.scaleY || 1) * 100);
-  advRot.value = Math.round(p.rotate || 0);
-
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-}
-
-let liveRenderTimer = null;
-function applyAdvLive() {
-  const key = advSelect.value;
-  const img = state.rawSources[key];
-  if (!img) return;
-  const p = {
-    ...(state.cropParams[key] || defaultCropParams()),
-    zoom: Number(advZoom.value) / 100,
-    panX: Number(advX.value) / 100,
-    panY: Number(advY.value) / 100,
-    scaleX: Number(advSX.value) / 100,
-    scaleY: Number(advSY.value) / 100,
-    rotate: Number(advRot.value),
-  };
-  state.cropParams[key] = p;
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
-  clearTimeout(liveRenderTimer);
-  liveRenderTimer = setTimeout(() => {
-    const url = renderCroppedDataUrl(img, key, p);
-    state.textures[key] = url;
-    studio.setTexture(key, url);
-  }, 45);
-}
-
-for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
-  el.oninput = applyAdvLive;
-}
-
-function nudgeAdv(dx, dy) {
-  advX.value = Math.max(-45, Math.min(45, Number(advX.value) + dx));
-  advY.value = Math.max(-45, Math.min(45, Number(advY.value) + dy));
-  applyAdvLive();
-}
-document.getElementById('adv-nudge-l').onclick = () => nudgeAdv(-0.5, 0);
-document.getElementById('adv-nudge-r').onclick = () => nudgeAdv(0.5, 0);
-document.getElementById('adv-nudge-u').onclick = () => nudgeAdv(0, -0.5);
-document.getElementById('adv-nudge-d').onclick = () => nudgeAdv(0, 0.5);
-
-document.getElementById('adv-reset').onclick = () => {
-  const key = advSelect.value;
-  if (!state.rawSources[key]) return;
-  state.cropParams[key] = defaultCropParams();
-  syncAdvDrawerValues();
-  applyAdvLive();
-};
-
-document.getElementById('adv-open-2d').onclick = () => {
-  const key = advSelect.value;
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const found = slots.find((s) => s.key === key);
-  openCropModal(key, found ? found.name : key);
-};
-
-advSelect.onchange = syncAdvDrawerValues;
-
-btnToggleAdv.onclick = () => {
-  const isOpen = advDrawer.classList.toggle('hidden') === false;
-  btnToggleAdv.classList.toggle('active', isOpen);
-  if (isOpen) populateAdvSlotSelect();
-};
-document.getElementById('btn-adv-close').onclick = () => {
-  advDrawer.classList.add('hidden');
-  btnToggleAdv.classList.remove('active');
-};
-
-syncUI();
-};
-document.getElementById('inp-artist').oninput = (e) => {
-  state.artistName = e.target.value;
-  // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
-// =========================================================================
-const cropModal = document.getElementById('crop-modal');
-const cropCanvas = document.getElementById('crop-canvas');
-const cropCtx = cropCanvas.getContext('2d');
-const slZoom = document.getElementById('crop-zoom');
-const slX = document.getElementById('crop-x');
-const slY = document.getElementById('crop-y');
-const slRot = document.getElementById('crop-rot');
-const valZoom = document.getElementById('crop-zoom-val');
-const valX = document.getElementById('crop-x-val');
-const valY = document.getElementById('crop-y-val');
-const valRot = document.getElementById('crop-rot-val');
-const btnSnapHub = document.getElementById('btn-crop-center-hub');
-
-let activeCropKey = null;
-let draftCrop = null;
-let isDraggingCrop = false;
-let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-
-function openCropModal(slotKey, slotName) {
-  const img = state.rawSources[slotKey];
-  if (!img) return;
-  activeCropKey = slotKey;
-  draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
-
-  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
-  const scale = Math.min(560 / spec.w, 345 / spec.h);
-  cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
-  cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
-
-  document.getElementById('crop-title').textContent = `Adjust & Crop — ${slotName}`;
-  btnSnapHub.classList.toggle('hidden', slotKey !== 'trayInside');
-
-  syncCropSliders();
-  renderCropPreview();
-  cropModal.classList.remove('hidden');
-}
-
-function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
-  valZoom.textContent = `${slZoom.value}%`;
-  valX.textContent = `${slX.value}%`;
-  valY.textContent = `${slY.value}%`;
-  valRot.textContent = `${slRot.value}°`;
-}
-
-function renderCropPreview() {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  const spec = SLOT_SPECS[activeCropKey] || { guide: 'safe' };
-  drawTransformedImage(cropCtx, state.rawSources[activeCropKey], cropCanvas.width, cropCanvas.height, draftCrop);
-  drawAlignmentGuides(cropCtx, cropCanvas.width, cropCanvas.height, spec.guide);
-}
-
-slZoom.oninput = () => { draftCrop.zoom = Number(slZoom.value) / 100; valZoom.textContent = `${slZoom.value}%`; renderCropPreview(); };
-slX.oninput = () => { draftCrop.panX = Number(slX.value) / 100; valX.textContent = `${slX.value}%`; renderCropPreview(); };
-slY.oninput = () => { draftCrop.panY = Number(slY.value) / 100; valY.textContent = `${slY.value}%`; renderCropPreview(); };
-slRot.oninput = () => { draftCrop.rotate = Number(slRot.value); valRot.textContent = `${slRot.value}°`; renderCropPreview(); };
-
-cropCanvas.addEventListener('pointerdown', (e) => {
-  isDraggingCrop = true;
-  cropCanvas.setPointerCapture(e.pointerId);
-  dragStart = { x: e.clientX, y: e.clientY, panX: draftCrop.panX, panY: draftCrop.panY };
-});
-cropCanvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCrop) return;
-  const rect = cropCanvas.getBoundingClientRect();
-  const dx = (e.clientX - dragStart.x) / rect.width;
-  const dy = (e.clientY - dragStart.y) / rect.height;
-  draftCrop.panX = Math.max(-0.5, Math.min(0.5, dragStart.panX + dx));
-  draftCrop.panY = Math.max(-0.5, Math.min(0.5, dragStart.panY + dy));
-  syncCropSliders();
-  renderCropPreview();
-});
-cropCanvas.addEventListener('pointerup', () => { isDraggingCrop = false; });
-cropCanvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.06 : -0.06;
-  draftCrop.zoom = Math.max(0.5, Math.min(3.0, draftCrop.zoom + delta));
-  syncCropSliders();
-  renderCropPreview();
-}, { passive: false });
-
-document.getElementById('btn-crop-rot-l').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate - 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-rot-r').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate + 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-btnSnapHub.onclick = () => {
-  draftCrop.panX = 0.48 / 13.66;
-  draftCrop.panY = 0;
-  if (draftCrop.zoom < 1.07) draftCrop.zoom = 1.07;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-reset').onclick = () => {
-  draftCrop = defaultCropParams();
-  syncCropSliders();
-  renderCropPreview();
-};
-
-function closeCropModal() {
-  cropModal.classList.add('hidden');
-  activeCropKey = null;
-}
-document.getElementById('btn-crop-close-x').onclick = closeCropModal;
-cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
-
-document.getElementById('btn-crop-apply').onclick = () => {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
-  renderUploadSlots();
-  closeCropModal();
-  syncAdvDrawerValues();
-  showToast('Crop & alignment applied!');
-};
-
-// =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
-// =========================================================================
-const advDrawer = document.getElementById('adv-drawer');
-const btnToggleAdv = document.getElementById('btn-toggle-adv');
-const advSelect = document.getElementById('adv-slot-select');
-const advSlidersWrap = document.getElementById('adv-sliders-wrap');
-const advEmptyMsg = document.getElementById('adv-empty-msg');
-
-const advZoom = document.getElementById('adv-zoom');
-const advX = document.getElementById('adv-x');
-const advY = document.getElementById('adv-y');
-const advSX = document.getElementById('adv-sx');
-const advSY = document.getElementById('adv-sy');
-const advRot = document.getElementById('adv-rot');
-
-function populateAdvSlotSelect() {
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const prev = advSelect.value;
-  advSelect.innerHTML = '';
-  for (const s of slots) {
-    const opt = document.createElement('option');
-    opt.value = s.key;
-    opt.textContent = state.customUploaded[s.key] ? `${s.name} (Uploaded)` : s.name;
-    advSelect.appendChild(opt);
-  }
-  if (slots.some((s) => s.key === prev)) {
-    advSelect.value = prev;
-  } else if (slots.some((s) => s.key === 'trayInside')) {
-    advSelect.value = 'trayInside';
-  }
-  syncAdvDrawerValues();
-}
-
-function syncAdvDrawerValues() {
-  const key = advSelect.value;
-  const hasRaw = Boolean(state.rawSources[key]);
-  advSlidersWrap.classList.toggle('hidden', !hasRaw);
-  advEmptyMsg.classList.toggle('hidden', hasRaw);
-  if (!hasRaw) return;
-
-  const p = state.cropParams[key] || defaultCropParams();
-  advZoom.value = Math.round((p.zoom || 1) * 100);
-  advX.value = +((p.panX || 0) * 100).toFixed(2);
-  advY.value = +((p.panY || 0) * 100).toFixed(2);
-  advSX.value = Math.round((p.scaleX || 1) * 100);
-  advSY.value = Math.round((p.scaleY || 1) * 100);
-  advRot.value = Math.round(p.rotate || 0);
-
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-}
-
-let liveRenderTimer = null;
-function applyAdvLive() {
-  const key = advSelect.value;
-  const img = state.rawSources[key];
-  if (!img) return;
-  const p = {
-    ...(state.cropParams[key] || defaultCropParams()),
-    zoom: Number(advZoom.value) / 100,
-    panX: Number(advX.value) / 100,
-    panY: Number(advY.value) / 100,
-    scaleX: Number(advSX.value) / 100,
-    scaleY: Number(advSY.value) / 100,
-    rotate: Number(advRot.value),
-  };
-  state.cropParams[key] = p;
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
-  clearTimeout(liveRenderTimer);
-  liveRenderTimer = setTimeout(() => {
-    const url = renderCroppedDataUrl(img, key, p);
-    state.textures[key] = url;
-    studio.setTexture(key, url);
-  }, 45);
-}
-
-for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
-  el.oninput = applyAdvLive;
-}
-
-function nudgeAdv(dx, dy) {
-  advX.value = Math.max(-45, Math.min(45, Number(advX.value) + dx));
-  advY.value = Math.max(-45, Math.min(45, Number(advY.value) + dy));
-  applyAdvLive();
-}
-document.getElementById('adv-nudge-l').onclick = () => nudgeAdv(-0.5, 0);
-document.getElementById('adv-nudge-r').onclick = () => nudgeAdv(0.5, 0);
-document.getElementById('adv-nudge-u').onclick = () => nudgeAdv(0, -0.5);
-document.getElementById('adv-nudge-d').onclick = () => nudgeAdv(0, 0.5);
-
-document.getElementById('adv-reset').onclick = () => {
-  const key = advSelect.value;
-  if (!state.rawSources[key]) return;
-  state.cropParams[key] = defaultCropParams();
-  syncAdvDrawerValues();
-  applyAdvLive();
-};
-
-document.getElementById('adv-open-2d').onclick = () => {
-  const key = advSelect.value;
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const found = slots.find((s) => s.key === key);
-  openCropModal(key, found ? found.name : key);
-};
-
-advSelect.onchange = syncAdvDrawerValues;
-
-btnToggleAdv.onclick = () => {
-  const isOpen = advDrawer.classList.toggle('hidden') === false;
-  btnToggleAdv.classList.toggle('active', isOpen);
-  if (isOpen) populateAdvSlotSelect();
-};
-document.getElementById('btn-adv-close').onclick = () => {
-  advDrawer.classList.add('hidden');
-  btnToggleAdv.classList.remove('active');
-};
-
-syncUI();
-};
+document.getElementById('inp-title').oninput = (e) => { state.projectTitle = e.target.value; syncUI(); };
+document.getElementById('inp-artist').oninput = (e) => { state.artistName = e.target.value; syncUI(); };
 
 // --- Hardware Pills ---
 document.querySelectorAll('#tray-pills .pill').forEach((p) => {
@@ -1479,266 +427,7 @@ document.querySelectorAll('#gdisc-pills .pill').forEach((p) => {
     p.classList.add('active');
     state.showGreetingDisc = p.dataset.gdisc === 'yes';
     studio.setShowGreetingDisc(state.showGreetingDisc);
-    // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
-// =========================================================================
-const cropModal = document.getElementById('crop-modal');
-const cropCanvas = document.getElementById('crop-canvas');
-const cropCtx = cropCanvas.getContext('2d');
-const slZoom = document.getElementById('crop-zoom');
-const slX = document.getElementById('crop-x');
-const slY = document.getElementById('crop-y');
-const slRot = document.getElementById('crop-rot');
-const valZoom = document.getElementById('crop-zoom-val');
-const valX = document.getElementById('crop-x-val');
-const valY = document.getElementById('crop-y-val');
-const valRot = document.getElementById('crop-rot-val');
-const btnSnapHub = document.getElementById('btn-crop-center-hub');
-
-let activeCropKey = null;
-let draftCrop = null;
-let isDraggingCrop = false;
-let dragStart = { x: 0, y: 0, panX: 0, panY: 0 };
-
-function openCropModal(slotKey, slotName) {
-  const img = state.rawSources[slotKey];
-  if (!img) return;
-  activeCropKey = slotKey;
-  draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
-
-  const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
-  const scale = Math.min(560 / spec.w, 345 / spec.h);
-  cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
-  cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
-
-  document.getElementById('crop-title').textContent = `Adjust & Crop — ${slotName}`;
-  btnSnapHub.classList.toggle('hidden', slotKey !== 'trayInside');
-
-  syncCropSliders();
-  renderCropPreview();
-  cropModal.classList.remove('hidden');
-}
-
-function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
-  valZoom.textContent = `${slZoom.value}%`;
-  valX.textContent = `${slX.value}%`;
-  valY.textContent = `${slY.value}%`;
-  valRot.textContent = `${slRot.value}°`;
-}
-
-function renderCropPreview() {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  const spec = SLOT_SPECS[activeCropKey] || { guide: 'safe' };
-  drawTransformedImage(cropCtx, state.rawSources[activeCropKey], cropCanvas.width, cropCanvas.height, draftCrop);
-  drawAlignmentGuides(cropCtx, cropCanvas.width, cropCanvas.height, spec.guide);
-}
-
-slZoom.oninput = () => { draftCrop.zoom = Number(slZoom.value) / 100; valZoom.textContent = `${slZoom.value}%`; renderCropPreview(); };
-slX.oninput = () => { draftCrop.panX = Number(slX.value) / 100; valX.textContent = `${slX.value}%`; renderCropPreview(); };
-slY.oninput = () => { draftCrop.panY = Number(slY.value) / 100; valY.textContent = `${slY.value}%`; renderCropPreview(); };
-slRot.oninput = () => { draftCrop.rotate = Number(slRot.value); valRot.textContent = `${slRot.value}°`; renderCropPreview(); };
-
-cropCanvas.addEventListener('pointerdown', (e) => {
-  isDraggingCrop = true;
-  cropCanvas.setPointerCapture(e.pointerId);
-  dragStart = { x: e.clientX, y: e.clientY, panX: draftCrop.panX, panY: draftCrop.panY };
-});
-cropCanvas.addEventListener('pointermove', (e) => {
-  if (!isDraggingCrop) return;
-  const rect = cropCanvas.getBoundingClientRect();
-  const dx = (e.clientX - dragStart.x) / rect.width;
-  const dy = (e.clientY - dragStart.y) / rect.height;
-  draftCrop.panX = Math.max(-0.5, Math.min(0.5, dragStart.panX + dx));
-  draftCrop.panY = Math.max(-0.5, Math.min(0.5, dragStart.panY + dy));
-  syncCropSliders();
-  renderCropPreview();
-});
-cropCanvas.addEventListener('pointerup', () => { isDraggingCrop = false; });
-cropCanvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.06 : -0.06;
-  draftCrop.zoom = Math.max(0.5, Math.min(3.0, draftCrop.zoom + delta));
-  syncCropSliders();
-  renderCropPreview();
-}, { passive: false });
-
-document.getElementById('btn-crop-rot-l').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate - 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-rot-r').onclick = () => {
-  draftCrop.rotate = ((draftCrop.rotate + 90 + 180) % 360) - 180;
-  syncCropSliders();
-  renderCropPreview();
-};
-btnSnapHub.onclick = () => {
-  draftCrop.panX = 0.48 / 13.66;
-  draftCrop.panY = 0;
-  if (draftCrop.zoom < 1.07) draftCrop.zoom = 1.07;
-  syncCropSliders();
-  renderCropPreview();
-};
-document.getElementById('btn-crop-reset').onclick = () => {
-  draftCrop = defaultCropParams();
-  syncCropSliders();
-  renderCropPreview();
-};
-
-function closeCropModal() {
-  cropModal.classList.add('hidden');
-  activeCropKey = null;
-}
-document.getElementById('btn-crop-close-x').onclick = closeCropModal;
-cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
-
-document.getElementById('btn-crop-apply').onclick = () => {
-  if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
-  renderUploadSlots();
-  closeCropModal();
-  syncAdvDrawerValues();
-  showToast('Crop & alignment applied!');
-};
-
-// =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
-// =========================================================================
-const advDrawer = document.getElementById('adv-drawer');
-const btnToggleAdv = document.getElementById('btn-toggle-adv');
-const advSelect = document.getElementById('adv-slot-select');
-const advSlidersWrap = document.getElementById('adv-sliders-wrap');
-const advEmptyMsg = document.getElementById('adv-empty-msg');
-
-const advZoom = document.getElementById('adv-zoom');
-const advX = document.getElementById('adv-x');
-const advY = document.getElementById('adv-y');
-const advSX = document.getElementById('adv-sx');
-const advSY = document.getElementById('adv-sy');
-const advRot = document.getElementById('adv-rot');
-
-function populateAdvSlotSelect() {
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const prev = advSelect.value;
-  advSelect.innerHTML = '';
-  for (const s of slots) {
-    const opt = document.createElement('option');
-    opt.value = s.key;
-    opt.textContent = state.customUploaded[s.key] ? `${s.name} (Uploaded)` : s.name;
-    advSelect.appendChild(opt);
-  }
-  if (slots.some((s) => s.key === prev)) {
-    advSelect.value = prev;
-  } else if (slots.some((s) => s.key === 'trayInside')) {
-    advSelect.value = 'trayInside';
-  }
-  syncAdvDrawerValues();
-}
-
-function syncAdvDrawerValues() {
-  const key = advSelect.value;
-  const hasRaw = Boolean(state.rawSources[key]);
-  advSlidersWrap.classList.toggle('hidden', !hasRaw);
-  advEmptyMsg.classList.toggle('hidden', hasRaw);
-  if (!hasRaw) return;
-
-  const p = state.cropParams[key] || defaultCropParams();
-  advZoom.value = Math.round((p.zoom || 1) * 100);
-  advX.value = +((p.panX || 0) * 100).toFixed(2);
-  advY.value = +((p.panY || 0) * 100).toFixed(2);
-  advSX.value = Math.round((p.scaleX || 1) * 100);
-  advSY.value = Math.round((p.scaleY || 1) * 100);
-  advRot.value = Math.round(p.rotate || 0);
-
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-}
-
-let liveRenderTimer = null;
-function applyAdvLive() {
-  const key = advSelect.value;
-  const img = state.rawSources[key];
-  if (!img) return;
-  const p = {
-    ...(state.cropParams[key] || defaultCropParams()),
-    zoom: Number(advZoom.value) / 100,
-    panX: Number(advX.value) / 100,
-    panY: Number(advY.value) / 100,
-    scaleX: Number(advSX.value) / 100,
-    scaleY: Number(advSY.value) / 100,
-    rotate: Number(advRot.value),
-  };
-  state.cropParams[key] = p;
-  document.getElementById('adv-zoom-v').textContent = `${advZoom.value}%`;
-  document.getElementById('adv-x-v').textContent = `${Number(advX.value).toFixed(1)}%`;
-  document.getElementById('adv-y-v').textContent = `${Number(advY.value).toFixed(1)}%`;
-  document.getElementById('adv-sx-v').textContent = `${advSX.value}%`;
-  document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
-  document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
-
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
-  clearTimeout(liveRenderTimer);
-  liveRenderTimer = setTimeout(() => {
-    const url = renderCroppedDataUrl(img, key, p);
-    state.textures[key] = url;
-    studio.setTexture(key, url);
-  }, 45);
-}
-
-for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
-  el.oninput = applyAdvLive;
-}
-
-function nudgeAdv(dx, dy) {
-  advX.value = Math.max(-45, Math.min(45, Number(advX.value) + dx));
-  advY.value = Math.max(-45, Math.min(45, Number(advY.value) + dy));
-  applyAdvLive();
-}
-document.getElementById('adv-nudge-l').onclick = () => nudgeAdv(-0.5, 0);
-document.getElementById('adv-nudge-r').onclick = () => nudgeAdv(0.5, 0);
-document.getElementById('adv-nudge-u').onclick = () => nudgeAdv(0, -0.5);
-document.getElementById('adv-nudge-d').onclick = () => nudgeAdv(0, 0.5);
-
-document.getElementById('adv-reset').onclick = () => {
-  const key = advSelect.value;
-  if (!state.rawSources[key]) return;
-  state.cropParams[key] = defaultCropParams();
-  syncAdvDrawerValues();
-  applyAdvLive();
-};
-
-document.getElementById('adv-open-2d').onclick = () => {
-  const key = advSelect.value;
-  const slots = SLOTS_BY_CONFIG[state.config] || [];
-  const found = slots.find((s) => s.key === key);
-  openCropModal(key, found ? found.name : key);
-};
-
-advSelect.onchange = syncAdvDrawerValues;
-
-btnToggleAdv.onclick = () => {
-  const isOpen = advDrawer.classList.toggle('hidden') === false;
-  btnToggleAdv.classList.toggle('active', isOpen);
-  if (isOpen) populateAdvSlotSelect();
-};
-document.getElementById('btn-adv-close').onclick = () => {
-  advDrawer.classList.add('hidden');
-  btnToggleAdv.classList.remove('active');
-};
-
-syncUI();
+    syncUI();
   };
 });
 document.querySelectorAll('#bg-pills .pill').forEach((p) => {
@@ -1785,7 +474,9 @@ const btnSpin = document.getElementById('btn-spin');
 btnLid.onclick = () => {
   studio.lidOpen = !studio.lidOpen;
   btnLid.classList.toggle('active', studio.lidOpen);
-  btnLid.textContent = studio.lidOpen ? 'Close Lid' : 'Open Lid';
+  btnLid.textContent = studio.lidOpen
+    ? (state.config === 'greeting-card' ? 'Close Card' : 'Close Lid')
+    : (state.config === 'greeting-card' ? 'Open Card' : 'Open Lid');
   if (!studio.lidOpen && studio.mediaLifted) {
     studio.mediaLifted = false;
     btnLift.classList.remove('active');
@@ -1798,7 +489,7 @@ btnLift.onclick = () => {
   if (!studio.lidOpen) {
     studio.lidOpen = true;
     btnLid.classList.add('active');
-    btnLid.textContent = 'Close Lid';
+    btnLid.textContent = state.config === 'greeting-card' ? 'Close Card' : 'Close Lid';
   }
   studio.mediaLifted = !studio.mediaLifted;
   btnLift.classList.toggle('active', studio.mediaLifted);
@@ -1849,14 +540,12 @@ document.getElementById('btn-export-html').onclick = () => {
   downloadTextFile(fname, html, 'text/html');
   showToast(`Exported ${fname}`);
 };
-
 document.getElementById('btn-export-png').onclick = () => {
   const dataUrl = studio.captureSnapshot();
   const fname = `${slugify(state.projectTitle)}-3d-snapshot.png`;
   downloadDataUrl(fname, dataUrl);
   showToast(`Saved ${fname}`);
 };
-
 document.getElementById('btn-copy-link').onclick = async () => {
   const url = new URL(window.location.href);
   url.searchParams.set('view', 'client');
@@ -1872,33 +561,8 @@ document.getElementById('btn-copy-link').onclick = async () => {
   }
 };
 
-// --- Parse URL Params for Shared Client Links ---
-const params = new URLSearchParams(window.location.search);
-if (params.get('cfg') && CONFIG_LABELS[params.get('cfg')]) {
-  state.config = params.get('cfg');
-  studio.setConfig(state.config);
-  document.querySelectorAll('#config-grid .config-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.cfg === state.config);
-  });
-}
-if (params.get('title')) {
-  state.projectTitle = params.get('title');
-  document.getElementById('inp-title').value = state.projectTitle;
-}
-if (params.get('artist')) {
-  state.artistName = params.get('artist');
-  document.getElementById('inp-artist').value = state.artistName;
-}
-if (params.get('brand')) {
-  state.brand = params.get('brand');
-  document.getElementById('inp-brand').value = state.brand;
-}
-if (params.get('view') === 'client') {
-  document.body.classList.add('client-mode');
-}
-
 // =========================================================================
-// ADVANCED IMAGE CROP & ALIGNMENT MODAL
+// 2D GUIDE CROP & ALIGNMENT MODAL
 // =========================================================================
 const cropModal = document.getElementById('crop-modal');
 const cropCanvas = document.getElementById('crop-canvas');
@@ -1925,7 +589,6 @@ function openCropModal(slotKey, slotName) {
   draftCrop = { ...(state.cropParams[slotKey] || defaultCropParams()) };
 
   const spec = SLOT_SPECS[slotKey] || { w: 1024, h: 1024, guide: 'safe' };
-  // Size preview canvas cleanly to fit inside 560x350 box while keeping exact aspect ratio
   const scale = Math.min(560 / spec.w, 345 / spec.h);
   cropCanvas.width = Math.max(120, Math.round(spec.w * scale));
   cropCanvas.height = Math.max(120, Math.round(spec.h * scale));
@@ -1939,10 +602,10 @@ function openCropModal(slotKey, slotName) {
 }
 
 function syncCropSliders() {
-  slZoom.value = Math.round(draftCrop.zoom * 100);
-  slX.value = +(draftCrop.panX * 100).toFixed(1);
-  slY.value = +(draftCrop.panY * 100).toFixed(1);
-  slRot.value = Math.round(draftCrop.rotate);
+  slZoom.value = Math.round((draftCrop.zoom || 1) * 100);
+  slX.value = +((draftCrop.panX || 0) * 100).toFixed(1);
+  slY.value = +((draftCrop.panY || 0) * 100).toFixed(1);
+  slRot.value = Math.round(draftCrop.rotate || 0);
   valZoom.textContent = `${slZoom.value}%`;
   valX.textContent = `${slX.value}%`;
   valY.textContent = `${slY.value}%`;
@@ -2017,10 +680,11 @@ cropModal.onclick = (e) => { if (e.target === cropModal) closeCropModal(); };
 
 document.getElementById('btn-crop-apply').onclick = () => {
   if (!activeCropKey || !state.rawSources[activeCropKey]) return;
-  state.cropParams[activeCropKey] = { ...draftCrop };
-  const croppedUrl = renderCroppedDataUrl(state.rawSources[activeCropKey], activeCropKey, draftCrop);
-  state.textures[activeCropKey] = croppedUrl;
-  studio.setTexture(activeCropKey, croppedUrl);
+  const key = activeCropKey;
+  state.cropParams[key] = { ...draftCrop };
+  const croppedUrl = renderCroppedDataUrl(state.rawSources[key], key, state.cropParams[key]);
+  state.textures[key] = croppedUrl;
+  studio.setTexture(key, croppedUrl);
   renderUploadSlots();
   closeCropModal();
   syncAdvDrawerValues();
@@ -2028,7 +692,7 @@ document.getElementById('btn-crop-apply').onclick = () => {
 };
 
 // =========================================================================
-// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER (Real-Time on the 3D Case!)
+// FLOATING LIVE 3D ADVANCED PANEL ADJUSTER
 // =========================================================================
 const advDrawer = document.getElementById('adv-drawer');
 const btnToggleAdv = document.getElementById('btn-toggle-adv');
@@ -2106,13 +770,12 @@ function applyAdvLive() {
   document.getElementById('adv-sy-v').textContent = `${advSY.value}%`;
   document.getElementById('adv-rot-v').textContent = `${advRot.value}°`;
 
-  // Throttle canvas re-encode to ~20fps while dragging so 3D viewport stays silky smooth
   clearTimeout(liveRenderTimer);
   liveRenderTimer = setTimeout(() => {
     const url = renderCroppedDataUrl(img, key, p);
     state.textures[key] = url;
     studio.setTexture(key, url);
-  }, 45);
+  }, 40);
 }
 
 for (const el of [advZoom, advX, advY, advSX, advSY, advRot]) {
@@ -2155,5 +818,30 @@ document.getElementById('btn-adv-close').onclick = () => {
   advDrawer.classList.add('hidden');
   btnToggleAdv.classList.remove('active');
 };
+
+// --- Parse URL Params for Shared Client Links ---
+const params = new URLSearchParams(window.location.search);
+if (params.get('cfg') && CONFIG_LABELS[params.get('cfg')]) {
+  state.config = params.get('cfg');
+  studio.setConfig(state.config);
+  document.querySelectorAll('#config-grid .config-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cfg === state.config);
+  });
+}
+if (params.get('title')) {
+  state.projectTitle = params.get('title');
+  document.getElementById('inp-title').value = state.projectTitle;
+}
+if (params.get('artist')) {
+  state.artistName = params.get('artist');
+  document.getElementById('inp-artist').value = state.artistName;
+}
+if (params.get('brand')) {
+  state.brand = params.get('brand');
+  document.getElementById('inp-brand').value = state.brand;
+}
+if (params.get('view') === 'client') {
+  document.body.classList.add('client-mode');
+}
 
 syncUI();
