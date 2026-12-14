@@ -1040,10 +1040,10 @@ export class ProofStudioScene {
     } else if (this.config === 'jewel-6' || this.config === 'usb-case') {
       if (this.foldStyle === 'zfold') {
         const f = this.foldAmount;
-        this.b6LeftPivot.rotation.y = -f * Math.PI;  // folds backward (-Z)
-        this.b6RightPivot.rotation.y = -f * Math.PI; // folds forward (+Z) -> accordion Z-shape!
-        this.b6LeftPivot.position.z = -f * 0.09;
-        this.b6RightPivot.position.z = f * 0.09;
+        this.b6LeftPivot.rotation.y = f * Math.PI;  // folds forward (+Z)
+        this.b6RightPivot.rotation.y = f * Math.PI; // folds backward (-Z) so Front Cover (F3) stays on outside!
+        this.b6LeftPivot.position.z = f * 0.09;
+        this.b6RightPivot.position.z = -f * 0.09;
       } else {
         const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
         const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
@@ -1065,10 +1065,10 @@ export class ProofStudioScene {
     } else if (this.config === 'brochure') {
       if (this.foldStyle === 'zfold') {
         const f = this.foldAmount;
-        this.broLeftPivot.rotation.y = -f * Math.PI;  // backward (-Z)
-        this.broRightPivot.rotation.y = -f * Math.PI; // forward (+Z) -> Z-fold!
-        this.broLeftPivot.position.z = -f * 0.09;
-        this.broRightPivot.position.z = f * 0.09;
+        this.broLeftPivot.rotation.y = f * Math.PI;  // folds forward (+Z)
+        this.broRightPivot.rotation.y = f * Math.PI; // folds backward (-Z) so Front Cover stays on outside!
+        this.broLeftPivot.position.z = f * 0.09;
+        this.broRightPivot.position.z = -f * 0.09;
       } else {
         const f1 = Math.min(1.0, this.foldAmount * 1.35);
         const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);

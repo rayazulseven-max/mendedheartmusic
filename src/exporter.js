@@ -428,8 +428,8 @@ function animate() {
     if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*Math.PI; b4RightPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = foldAmt*6.0; }
     if (b6LeftPivot && b6RightPivot) {
       if (DATA.foldStyle === 'zfold') {
-        b6LeftPivot.rotation.y = -foldAmt*Math.PI; b6RightPivot.rotation.y = -foldAmt*Math.PI;
-        b6LeftPivot.position.z = -foldAmt*0.09; b6RightPivot.position.z = foldAmt*0.09;
+        b6LeftPivot.rotation.y = foldAmt*Math.PI; b6RightPivot.rotation.y = foldAmt*Math.PI;
+        b6LeftPivot.position.z = foldAmt*0.09; b6RightPivot.position.z = -foldAmt*0.09;
       } else {
         const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
         b6LeftPivot.rotation.y = -f1*Math.PI; b6RightPivot.rotation.y = f3*Math.PI;
@@ -448,8 +448,8 @@ function animate() {
     if (spinning) cardDiscGroup.rotation.z -= 0.015;
   } else if (isBrochure) {
     if (DATA.foldStyle === 'zfold') {
-      broLeftPivot.rotation.y = -foldAmt*Math.PI; broRightPivot.rotation.y = -foldAmt*Math.PI;
-      broLeftPivot.position.z = -foldAmt*0.09; broRightPivot.position.z = foldAmt*0.09;
+      broLeftPivot.rotation.y = foldAmt*Math.PI; broRightPivot.rotation.y = foldAmt*Math.PI;
+      broLeftPivot.position.z = foldAmt*0.09; broRightPivot.position.z = -foldAmt*0.09;
     } else {
       const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
       broLeftPivot.rotation.y = -f1*Math.PI; broRightPivot.rotation.y = f3*Math.PI;
