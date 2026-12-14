@@ -161,8 +161,60 @@
       </div>
 
       <div class="stage-top-right">
+        <button class="hud-btn" id="btn-toggle-adv" title="Live adjust & fit artwork directly on the 3D case">Adv. Adjust</button>
         <div class="hint-badge">Drag to rotate &bull; Scroll to zoom</div>
         <button class="exit-client-btn" id="btn-exit-client">Back to Editor</button>
+      </div>
+
+      <!-- Floating Live 3D Advanced Panel Adjuster -->
+      <div class="adv-drawer hidden" id="adv-drawer">
+        <div class="adv-head">
+          <span>Live 3D Template Adjust</span>
+          <button class="slot-reset" id="btn-adv-close" title="Close">&times;</button>
+        </div>
+        <div class="field-row" style="margin-bottom:10px;">
+          <label for="adv-slot-select">Select Panel to Adjust</label>
+          <select id="adv-slot-select"></select>
+        </div>
+        <div class="adv-body" id="adv-sliders-wrap">
+          <div class="crop-slider-row">
+            <label>Zoom <span id="adv-zoom-v">100%</span></label>
+            <input id="adv-zoom" type="range" min="50" max="260" step="1" value="100" />
+          </div>
+          <div class="crop-slider-row">
+            <label>Position X <span id="adv-x-v">0%</span></label>
+            <input id="adv-x" type="range" min="-45" max="45" step="0.25" value="0" />
+          </div>
+          <div class="crop-slider-row">
+            <label>Position Y <span id="adv-y-v">0%</span></label>
+            <input id="adv-y" type="range" min="-45" max="45" step="0.25" value="0" />
+          </div>
+          <div class="adv-nudge-row">
+            <button class="hud-btn" id="adv-nudge-l" title="Nudge Left">&larr;</button>
+            <button class="hud-btn" id="adv-nudge-u" title="Nudge Up">&uarr;</button>
+            <button class="hud-btn" id="adv-nudge-d" title="Nudge Down">&darr;</button>
+            <button class="hud-btn" id="adv-nudge-r" title="Nudge Right">&rarr;</button>
+          </div>
+          <div class="crop-slider-row">
+            <label>Width Fit <span id="adv-sx-v">100%</span></label>
+            <input id="adv-sx" type="range" min="70" max="140" step="1" value="100" />
+          </div>
+          <div class="crop-slider-row">
+            <label>Height Fit <span id="adv-sy-v">100%</span></label>
+            <input id="adv-sy" type="range" min="70" max="140" step="1" value="100" />
+          </div>
+          <div class="crop-slider-row">
+            <label>Rotate <span id="adv-rot-v">0°</span></label>
+            <input id="adv-rot" type="range" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="adv-footer">
+            <button class="hud-btn" id="adv-open-2d">2D Guide View</button>
+            <button class="hud-btn" id="adv-reset">Reset</button>
+          </div>
+        </div>
+        <div class="adv-empty hidden" id="adv-empty-msg">
+          Upload an image to this slot first to adjust its live crop &amp; alignment.
+        </div>
       </div>
 
       <div class="hud-bottom">

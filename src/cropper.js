@@ -31,7 +31,7 @@ export const SLOT_SPECS = {
 };
 
 export function defaultCropParams() {
-  return { zoom: 1.0, panX: 0.0, panY: 0.0, rotate: 0, bg: '#101216' };
+  return { zoom: 1.0, scaleX: 1.0, scaleY: 1.0, panX: 0.0, panY: 0.0, rotate: 0, bg: '#101216' };
 }
 
 /**
@@ -62,7 +62,7 @@ export function drawTransformedImage(ctx, img, outW, outH, params) {
 
   ctx.translate(outW / 2 + (params.panX || 0) * outW, outH / 2 + (params.panY || 0) * outH);
   ctx.rotate(rad);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * (params.scaleX || 1.0), scale * (params.scaleY || 1.0));
   ctx.drawImage(img, -img.width / 2, -img.height / 2);
   ctx.restore();
 }

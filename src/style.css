@@ -447,6 +447,61 @@ body.bg-light .stage-header h2 { color: #151b26; }
   cursor: pointer;
 }
 body.client-mode .exit-client-btn { display: inline-flex; }
+body.client-mode #btn-toggle-adv,
+body.client-mode .adv-drawer { display: none !important; }
+
+/* Floating Live 3D Advanced Panel Adjuster */
+.adv-drawer {
+  position: absolute;
+  top: 62px;
+  right: 20px;
+  width: 268px;
+  background: rgba(15, 18, 24, 0.88);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 13px 14px;
+  z-index: 18;
+  box-shadow: 0 16px 42px rgba(0,0,0,0.55);
+}
+.adv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+  margin-bottom: 10px;
+}
+.adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.adv-nudge-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 2px 0;
+}
+.adv-nudge-row .hud-btn {
+  padding: 5px 0;
+  font-size: 13px;
+}
+.adv-footer {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.adv-footer .hud-btn { flex: 1; }
+.adv-empty {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  padding: 8px 2px;
+}
 
 /* Bottom 3D Controls Bar */
 .hud-bottom {
