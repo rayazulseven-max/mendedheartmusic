@@ -656,33 +656,37 @@ export class ProofStudioScene {
     this.booklet2 = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
     this.bookletRoot.add(this.booklet2);
 
-    // 4-Panel Bifold (Left: bookletBack / insideBack, Right: front / insideFront)
+    // 4-Panel Bifold — anchored on Right Front Cover (+P_W/2), Left Back panel folds behind it (-Z)
     this.booklet4 = new THREE.Group();
-    this.b4Left = makeLeaf(this.materials.bookletBack, this.materials.insideBack, P_W);
-    this.b4Left.position.x = -P_W / 2;
-    this.b4RightPivot = new THREE.Group();
-    const b4Right = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
-    b4Right.position.x = P_W / 2;
-    this.b4RightPivot.add(b4Right);
-    this.booklet4.add(this.b4Left, this.b4RightPivot);
+    const b4Front = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
+    b4Front.position.x = P_W / 2;
+    this.b4LeftPivot = new THREE.Group();
+    const b4Left = makeLeaf(this.materials.bookletBack, this.materials.insideBack, P_W);
+    b4Left.position.x = -P_W / 2;
+    this.b4LeftPivot.add(b4Left);
+    this.booklet4.add(b4Front, this.b4LeftPivot);
     this.bookletRoot.add(this.booklet4);
 
-    // 6-Panel Roll-Fold (Left: F1/I3, Center: F2/I2, Right: F3/I1)
+    // 6-Panel Booklet — anchored on Right Front Cover (F3/I1 at +P_W), kinematic chain:
+    // F3 (stationary) -> b6MidPivot (at +P_W/2, holds F2/I2) -> b6FarLeftPivot (at local -P_W, holds F1/I3)
     this.booklet6 = new THREE.Group();
+    const b6Front = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
+    b6Front.position.x = P_W;
+
+    this.b6MidPivot = new THREE.Group();
+    this.b6MidPivot.position.set(P_W / 2, 0, 0);
     const b6Center = makeLeaf(this.materials.bookletBack, this.materials.insideBack, P_W);
-    this.b6LeftPivot = new THREE.Group();
-    this.b6LeftPivot.position.set(-P_W / 2, 0, 0);
+    b6Center.position.x = -P_W / 2;
+    this.b6MidPivot.add(b6Center);
+
+    this.b6FarLeftPivot = new THREE.Group();
+    this.b6FarLeftPivot.position.set(-P_W, 0, 0);
     const b6Left = makeLeaf(this.materials.rollFlapOut, this.materials.rollFlapIn, P_W * 0.989);
     b6Left.position.x = -(P_W * 0.989) / 2;
-    this.b6LeftPivot.add(b6Left);
+    this.b6FarLeftPivot.add(b6Left);
+    this.b6MidPivot.add(this.b6FarLeftPivot);
 
-    this.b6RightPivot = new THREE.Group();
-    this.b6RightPivot.position.set(P_W / 2, 0, 0);
-    const b6Right = makeLeaf(this.materials.front, this.materials.insideFront, P_W);
-    b6Right.position.x = P_W / 2;
-    this.b6RightPivot.add(b6Right);
-
-    this.booklet6.add(b6Center, this.b6LeftPivot, this.b6RightPivot);
+    this.booklet6.add(b6Front, this.b6MidPivot);
     this.bookletRoot.add(this.booklet6);
   }
 
@@ -790,25 +794,24 @@ export class ProofStudioScene {
       return g;
     };
 
-    // Center panel: Outside Back (+Z) / Inside Center (-Z)
-    const broCenter = makePanel(this.materials.broOutCenter, this.materials.broInCenter, PW);
-    this.brochureGroup.add(broCenter);
+    // Anchored on Right Front Cover (+PW), kinematic chain folds Center & Left panels cleanly behind it
+    const broFront = makePanel(this.materials.broOutRight, this.materials.broInLeft, PW);
+    broFront.position.x = PW;
 
-    // Left tuck flap (slightly narrower so it tucks cleanly inside tri-fold): Outside Left (+Z) / Inside Right (-Z)
-    this.broLeftPivot = new THREE.Group();
-    this.broLeftPivot.position.x = -PW / 2;
+    this.broMidPivot = new THREE.Group();
+    this.broMidPivot.position.set(PW / 2, 0, 0);
+    const broCenter = makePanel(this.materials.broOutCenter, this.materials.broInCenter, PW);
+    broCenter.position.x = -PW / 2;
+    this.broMidPivot.add(broCenter);
+
+    this.broFarLeftPivot = new THREE.Group();
+    this.broFarLeftPivot.position.set(-PW, 0, 0);
     const broLeft = makePanel(this.materials.broOutLeft, this.materials.broInRight, PW * 0.985);
     broLeft.position.x = -(PW * 0.985) / 2;
-    this.broLeftPivot.add(broLeft);
-    this.brochureGroup.add(this.broLeftPivot);
+    this.broFarLeftPivot.add(broLeft);
+    this.broMidPivot.add(this.broFarLeftPivot);
 
-    // Right front cover panel: Outside Right Cover (+Z) / Inside Left (-Z)
-    this.broRightPivot = new THREE.Group();
-    this.broRightPivot.position.x = PW / 2;
-    const broRight = makePanel(this.materials.broOutRight, this.materials.broInLeft, PW);
-    broRight.position.x = PW / 2;
-    this.broRightPivot.add(broRight);
-    this.brochureGroup.add(this.broRightPivot);
+    this.brochureGroup.add(broFront, this.broMidPivot);
   }
 
   // =========================================================================
@@ -1031,27 +1034,29 @@ export class ProofStudioScene {
       this.usbDriveGroup.rotation.x += (this._curLift * -0.18 - this.usbDriveGroup.rotation.x) * 0.08;
     }
 
-    // Booklet folding animations (supports Roll Fold AND Z-Fold accordion with exact parallel 180-deg Z-stacking)
+    // Booklet folding animations — Front Cover (right panel) stays anchored facing viewer (+Z)
     if (this.config === 'jewel-4') {
       const f = this.foldAmount;
-      this.b4RightPivot.rotation.y = f * Math.PI;
-      this.b4RightPivot.position.z = -f * 0.10;
-      this.booklet4.position.x = f * 6.0;
+      this.b4LeftPivot.rotation.y = -f * Math.PI;
+      this.b4LeftPivot.position.z = -f * 0.10;
+      this.booklet4.position.x = -f * 6.0;
     } else if (this.config === 'jewel-6' || this.config === 'usb-case') {
+      const f = this.foldAmount;
       if (this.foldStyle === 'zfold') {
-        const f = this.foldAmount;
-        this.b6LeftPivot.rotation.y = f * Math.PI;  // folds forward (+Z)
-        this.b6RightPivot.rotation.y = f * Math.PI; // folds backward (-Z) so Front Cover (F3) stays on outside!
-        this.b6LeftPivot.position.z = f * 0.09;
-        this.b6RightPivot.position.z = -f * 0.09;
+        this.b6MidPivot.rotation.y = -f * Math.PI;
+        this.b6MidPivot.position.z = -f * 0.10;
+        this.b6FarLeftPivot.rotation.y = f * Math.PI;
+        this.b6FarLeftPivot.position.z = f * 0.10;
       } else {
-        const f1Phase = Math.min(1.0, this.foldAmount * 1.35);
-        const f3Phase = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-        this.b6LeftPivot.rotation.y = -f1Phase * Math.PI;
-        this.b6RightPivot.rotation.y = f3Phase * Math.PI;
-        this.b6LeftPivot.position.z = -f1Phase * 0.09;
-        this.b6RightPivot.position.z = -f3Phase * 0.20;
+        // Roll-Fold: left flap tucks inward first, then center+left fold behind Front Cover (F3)
+        const fLeft = Math.min(1.0, f * 1.35);
+        const fMid = Math.max(0.0, (f - 0.18) / 0.82);
+        this.b6MidPivot.rotation.y = -fMid * Math.PI;
+        this.b6MidPivot.position.z = -fMid * 0.20;
+        this.b6FarLeftPivot.rotation.y = -fLeft * Math.PI;
+        this.b6FarLeftPivot.position.z = -fLeft * 0.10;
       }
+      this.booklet6.position.x = -f * 12.0;
     } else if (this.config === 'jewel-2') {
       this.booklet2.rotation.y = this.foldAmount * Math.PI;
     } else if (this.config === 'greeting-card') {
@@ -1063,20 +1068,21 @@ export class ProofStudioScene {
       this.cardDiscGroup.position.z = 0.08 + this._curLift * 3.8;
       if (this.mediaSpinning) this.cardDiscGroup.rotation.z -= 0.015;
     } else if (this.config === 'brochure') {
+      const f = this.foldAmount;
       if (this.foldStyle === 'zfold') {
-        const f = this.foldAmount;
-        this.broLeftPivot.rotation.y = f * Math.PI;  // folds forward (+Z)
-        this.broRightPivot.rotation.y = f * Math.PI; // folds backward (-Z) so Front Cover stays on outside!
-        this.broLeftPivot.position.z = f * 0.09;
-        this.broRightPivot.position.z = -f * 0.09;
+        this.broMidPivot.rotation.y = -f * Math.PI;
+        this.broMidPivot.position.z = -f * 0.10;
+        this.broFarLeftPivot.rotation.y = f * Math.PI;
+        this.broFarLeftPivot.position.z = f * 0.10;
       } else {
-        const f1 = Math.min(1.0, this.foldAmount * 1.35);
-        const f3 = Math.max(0.0, (this.foldAmount - 0.18) / 0.82);
-        this.broLeftPivot.rotation.y = -f1 * Math.PI;
-        this.broRightPivot.rotation.y = f3 * Math.PI;
-        this.broLeftPivot.position.z = -f1 * 0.09;
-        this.broRightPivot.position.z = -f3 * 0.20;
+        const fLeft = Math.min(1.0, f * 1.35);
+        const fMid = Math.max(0.0, (f - 0.18) / 0.82);
+        this.broMidPivot.rotation.y = -fMid * Math.PI;
+        this.broMidPivot.position.z = -fMid * 0.20;
+        this.broFarLeftPivot.rotation.y = -fLeft * Math.PI;
+        this.broFarLeftPivot.position.z = -fLeft * 0.10;
       }
+      this.brochureGroup.position.x = -f * 7.33;
     } else if (this.config === 'business-card') {
       if (this.mediaSpinning) {
         this.bizCardGroup.rotation.y += 0.012;

@@ -205,7 +205,7 @@ scene.add(jewelGroup, usbGroup, bookletRoot, greetingGroup, brochureGroup, bizGr
 
 let jewelLidPivot = new THREE.Group(), usbLidPivot = new THREE.Group(), cardLidPivot = new THREE.Group();
 let discGroup = new THREE.Group(), usbDriveGroup = new THREE.Group(), cardDiscGroup = new THREE.Group();
-let b2, b4RightPivot, b6LeftPivot, b6RightPivot, broLeftPivot, broRightPivot;
+let b2, b4LeftPivot, b6MidPivot, b6FarLeftPivot, broMidPivot, broFarLeftPivot;
 const HUB_X = 0.48;
 
 function makeDiscMesh(diam) {
@@ -291,17 +291,18 @@ if (isJewel) {
   if (DATA.config === 'jewel-2') {
     b2 = leaf(DATA.textures.front, DATA.textures.insideFront); bookletRoot.add(b2);
   } else if (DATA.config === 'jewel-4') {
-    const l = leaf(DATA.textures.bookletBack, DATA.textures.insideBack); l.position.x = -6;
-    b4RightPivot = new THREE.Group();
-    const r = leaf(DATA.textures.front, DATA.textures.insideFront); r.position.x = 6; b4RightPivot.add(r);
-    bookletRoot.add(l, b4RightPivot);
+    const fr = leaf(DATA.textures.front, DATA.textures.insideFront); fr.position.x = 6;
+    b4LeftPivot = new THREE.Group();
+    const l = leaf(DATA.textures.bookletBack, DATA.textures.insideBack); l.position.x = -6; b4LeftPivot.add(l);
+    bookletRoot.add(fr, b4LeftPivot);
   } else {
-    const c = leaf(DATA.textures.bookletBack, DATA.textures.insideBack);
-    b6LeftPivot = new THREE.Group(); b6LeftPivot.position.x = -6;
-    const l = leaf(DATA.textures.rollFlapOut, DATA.textures.rollFlapIn, 11.86); l.position.x = -5.93; b6LeftPivot.add(l);
-    b6RightPivot = new THREE.Group(); b6RightPivot.position.x = 6;
-    const r = leaf(DATA.textures.front, DATA.textures.insideFront); r.position.x = 6; b6RightPivot.add(r);
-    bookletRoot.add(c, b6LeftPivot, b6RightPivot);
+    const fr = leaf(DATA.textures.front, DATA.textures.insideFront); fr.position.x = 12;
+    b6MidPivot = new THREE.Group(); b6MidPivot.position.x = 6;
+    const c = leaf(DATA.textures.bookletBack, DATA.textures.insideBack); c.position.x = -6; b6MidPivot.add(c);
+    b6FarLeftPivot = new THREE.Group(); b6FarLeftPivot.position.x = -12;
+    const l = leaf(DATA.textures.rollFlapOut, DATA.textures.rollFlapIn, 11.86); l.position.x = -5.93; b6FarLeftPivot.add(l);
+    b6MidPivot.add(b6FarLeftPivot);
+    bookletRoot.add(fr, b6MidPivot);
   }
 } else if (isUsb) {
   const W = 11.4, H = 11.4, D = 1.45, wallT = 0.16;
@@ -372,12 +373,13 @@ if (isJewel) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(w, PH), paper(bU)); b.position.z = -PT/2; b.rotation.y = Math.PI;
     g.add(a, b); return g;
   };
-  brochureGroup.add(leaf(DATA.textures.broOutCenter, DATA.textures.broInCenter));
-  broLeftPivot = new THREE.Group(); broLeftPivot.position.x = -PW/2;
-  const bl = leaf(DATA.textures.broOutLeft, DATA.textures.broInRight, PW*0.985); bl.position.x = -(PW*0.985)/2; broLeftPivot.add(bl);
-  broRightPivot = new THREE.Group(); broRightPivot.position.x = PW/2;
-  const br = leaf(DATA.textures.broOutRight, DATA.textures.broInLeft, PW); br.position.x = PW/2; broRightPivot.add(br);
-  brochureGroup.add(broLeftPivot, broRightPivot);
+  const fr = leaf(DATA.textures.broOutRight, DATA.textures.broInLeft, PW); fr.position.x = PW;
+  broMidPivot = new THREE.Group(); broMidPivot.position.x = PW/2;
+  const bc = leaf(DATA.textures.broOutCenter, DATA.textures.broInCenter, PW); bc.position.x = -PW/2; broMidPivot.add(bc);
+  broFarLeftPivot = new THREE.Group(); broFarLeftPivot.position.x = -PW;
+  const bl = leaf(DATA.textures.broOutLeft, DATA.textures.broInRight, PW*0.985); bl.position.x = -(PW*0.985)/2; broFarLeftPivot.add(bl);
+  broMidPivot.add(broFarLeftPivot);
+  brochureGroup.add(fr, broMidPivot);
 } else if (isBiz) {
   camera.position.set(0, 1, 22);
   const W = 14, H = 8, T = 0.14;
@@ -425,16 +427,17 @@ function animate() {
     discGroup.rotation.y = curLift * -0.28; discGroup.rotation.x = curLift * -0.06;
     if (spinning) discGroup.rotation.z -= 0.015;
     if (b2) b2.rotation.y = foldAmt * Math.PI;
-    if (b4RightPivot) { b4RightPivot.rotation.y = foldAmt*Math.PI; b4RightPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = foldAmt*6.0; }
-    if (b6LeftPivot && b6RightPivot) {
+    if (b4LeftPivot) { b4LeftPivot.rotation.y = -foldAmt*Math.PI; b4LeftPivot.position.z = -foldAmt*0.10; bookletRoot.position.x = -foldAmt*6.0; }
+    if (b6MidPivot && b6FarLeftPivot) {
       if (DATA.foldStyle === 'zfold') {
-        b6LeftPivot.rotation.y = foldAmt*Math.PI; b6RightPivot.rotation.y = foldAmt*Math.PI;
-        b6LeftPivot.position.z = foldAmt*0.09; b6RightPivot.position.z = -foldAmt*0.09;
+        b6MidPivot.rotation.y = -foldAmt*Math.PI; b6MidPivot.position.z = -foldAmt*0.10;
+        b6FarLeftPivot.rotation.y = foldAmt*Math.PI; b6FarLeftPivot.position.z = foldAmt*0.10;
       } else {
-        const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-        b6LeftPivot.rotation.y = -f1*Math.PI; b6RightPivot.rotation.y = f3*Math.PI;
-        b6LeftPivot.position.z = -f1*0.09; b6RightPivot.position.z = -f3*0.20;
+        const fL = Math.min(1, foldAmt*1.35), fM = Math.max(0, (foldAmt-0.18)/0.82);
+        b6MidPivot.rotation.y = -fM*Math.PI; b6MidPivot.position.z = -fM*0.20;
+        b6FarLeftPivot.rotation.y = -fL*Math.PI; b6FarLeftPivot.position.z = -fL*0.10;
       }
+      bookletRoot.position.x = -foldAmt*12.0;
     }
   } else if (isUsb) {
     usbDriveGroup.position.set(curLift*8.6, -0.75 + curLift*0.85, -0.28 + curLift*4.5);
@@ -448,13 +451,14 @@ function animate() {
     if (spinning) cardDiscGroup.rotation.z -= 0.015;
   } else if (isBrochure) {
     if (DATA.foldStyle === 'zfold') {
-      broLeftPivot.rotation.y = foldAmt*Math.PI; broRightPivot.rotation.y = foldAmt*Math.PI;
-      broLeftPivot.position.z = foldAmt*0.09; broRightPivot.position.z = -foldAmt*0.09;
+      broMidPivot.rotation.y = -foldAmt*Math.PI; broMidPivot.position.z = -foldAmt*0.10;
+      broFarLeftPivot.rotation.y = foldAmt*Math.PI; broFarLeftPivot.position.z = foldAmt*0.10;
     } else {
-      const f1 = Math.min(1, foldAmt*1.35), f3 = Math.max(0, (foldAmt-0.18)/0.82);
-      broLeftPivot.rotation.y = -f1*Math.PI; broRightPivot.rotation.y = f3*Math.PI;
-      broLeftPivot.position.z = -f1*0.09; broRightPivot.position.z = -f3*0.20;
+      const fL = Math.min(1, foldAmt*1.35), fM = Math.max(0, (foldAmt-0.18)/0.82);
+      broMidPivot.rotation.y = -fM*Math.PI; broMidPivot.position.z = -fM*0.20;
+      broFarLeftPivot.rotation.y = -fL*Math.PI; broFarLeftPivot.position.z = -fL*0.10;
     }
+    brochureGroup.position.x = -foldAmt*7.33;
   } else if (isBiz) {
     if (spinning) bizGroup.rotation.y += 0.012;
   }
