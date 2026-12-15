@@ -312,10 +312,10 @@ export class ProofStudioScene {
     this.opaqueTrayBed.visible = false;
     this.jewelGroup.add(this.opaqueTrayBed);
 
-    // Left & Right Spines
+    // Left & Right Spines (swapped relative to flat Outside Tray Card because back view mirrors left/right)
     const leftSpine = new THREE.Mesh(
       new THREE.PlaneGeometry(SPINE_W, TRAY_H),
-      this.materials.spineLeft
+      this.materials.spineRight
     );
     leftSpine.position.set(-CASE_W / 2 + 0.06, 0, -0.05);
     leftSpine.rotation.y = -Math.PI / 2;
@@ -323,7 +323,7 @@ export class ProofStudioScene {
 
     const rightSpine = new THREE.Mesh(
       new THREE.PlaneGeometry(SPINE_W, TRAY_H),
-      this.materials.spineRight
+      this.materials.spineLeft
     );
     rightSpine.position.set(CASE_W / 2 - 0.06, 0, -0.05);
     rightSpine.rotation.y = Math.PI / 2;

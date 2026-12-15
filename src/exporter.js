@@ -238,9 +238,9 @@ if (isJewel) {
     bed.position.z = -CD/2 + 0.16; jewelGroup.add(bed);
   }
 
-  const spL = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineLeft));
+  const spL = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineRight));
   spL.position.set(-CW/2+0.06, 0, -0.05); spL.rotation.y = -Math.PI/2; jewelGroup.add(spL);
-  const spR = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineRight));
+  const spR = new THREE.Mesh(new THREE.PlaneGeometry(0.635, TH), paper(DATA.textures.spineLeft));
   spR.position.set(CW/2-0.06, 0, -0.05); spR.rotation.y = Math.PI/2; jewelGroup.add(spR);
 
   const bp = new THREE.Mesh(new THREE.BoxGeometry(CW, CH, 0.07), acrylicMat); bp.position.z = -CD/2; jewelGroup.add(bp);
