@@ -37,6 +37,18 @@ export class ProofStudioScene {
     this.controls.dampingFactor = 0.07;
     this.controls.minDistance = 9;
     this.controls.maxDistance = 60;
+    // The marketing page keeps wheel for scrolling. /studio and client preview zoom on bare scroll.
+    this.controls.enableZoom = false;
+    this._onWheel = (e) => {
+      const zoomFree = document.body.classList.contains('client-mode')
+        || document.documentElement.classList.contains('route-studio');
+      if (!zoomFree && !e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const factor = e.deltaY > 0 ? 1.09 : 0.915;
+      this.zoomBy(factor);
+    };
+    this.renderer.domElement.addEventListener('wheel', this._onWheel, { passive: false });
 
     // Animation & interaction state
     this.config = 'jewel-4';
@@ -1101,5 +1113,16 @@ export class ProofStudioScene {
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  zoomBy(factor = 1.0) {
+    this._camTarget = null;
+    this._ctrlTarget = null;
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const dist = offset.length();
+    const nextDist = Math.max(this.controls.minDistance, Math.min(this.controls.maxDistance, dist * factor));
+    offset.setLength(nextDist);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
   }
 }

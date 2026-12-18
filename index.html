@@ -3,279 +3,593 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D CD Jewel Case &amp; Print Proof Studio | Mended Heart Music</title>
-  <meta name="description" content="Interactive 3D CD jewel case, USB media case, 5x7 greeting card, business card, and tri-fold brochure proofing studio for Mended Heart Music and 221 Street. Upload artwork, align panels in real-time 3D, and generate shareable client approval links." />
-  <meta name="theme-color" content="#0d1016" />
+  <title>Ray Azul Studio × Mended Heart Music — 3D Proof Studio</title>
+  <meta name="description" content="A collaboration between Ray Azul Studio and Mended Heart Music (221 Street). Interactive 3D CD jewel case, USB media case, 5x7 greeting card, business card, and tri-fold brochure proofing studio with PSD/PDF support and instant client share links." />
+  <meta name="theme-color" content="#0d0d0d" />
+  <script>
+    (function () {
+      var path = location.pathname.replace(/\/+$/, '') || '/';
+      var route = path === '/login' ? 'login' : path === '/studio' ? 'studio' : path === '/dashboard' ? 'dashboard' : 'home';
+      document.documentElement.classList.add('route-' + route);
+    })();
+  </script>
   <link rel="canonical" href="https://mhm.rayazul.com/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Mended Heart Music 3D Proof Studio" />
+  <meta property="og:site_name" content="Ray Azul Studio × Mended Heart Music" />
   <meta property="og:url" content="https://mhm.rayazul.com/" />
-  <meta property="og:title" content="3D CD Jewel Case &amp; Print Proof Studio | Mended Heart Music" />
+  <meta property="og:title" content="Ray Azul Studio × Mended Heart Music — 3D Proof Studio" />
   <meta property="og:description" content="Upload CD jewel case, USB case, greeting card, and brochure graphics to preview interactive 3D physical proofs and share instant client approval links." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="3D CD Jewel Case &amp; Print Proof Studio | Mended Heart Music" />
-  <meta name="twitter:description" content="Interactive 3D packaging proof studio for Mended Heart Music &amp; 221 Street — preview CD cases, USB cases, greeting cards, and tri-fold brochures before print." />
+  <meta name="twitter:title" content="Ray Azul Studio × Mended Heart Music — 3D Proof Studio" />
+  <meta name="twitter:description" content="A collaboration between Ray Azul Studio and Mended Heart Music — interactive 3D packaging proof studio." />
 </head>
 <body>
-  <div id="app">
-    <!-- Left Studio Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="brand-mark">
-          <span class="eyebrow" id="sidebar-brand">MENDED HEART MUSIC</span>
-          <h1>3D Proof Studio</h1>
-        </div>
+  <!-- Fixed 2px Scroll Progress Bar -->
+  <div class="prog" id="scroll-prog" aria-hidden="true"></div>
+
+  <!-- Fixed Transparent 3D Scroll Choreography Overlay -->
+  <div class="collab-scene" id="collab-scene" aria-hidden="true"></div>
+
+  <!-- =================================================================== -->
+  <!-- ACT 1: HERO (Pinned Scroll Stage + Interactive Particle Text + 3D)  -->
+  <!-- =================================================================== -->
+  <section class="hero" id="top">
+    <div class="pin">
+      <canvas class="tex" aria-hidden="true"></canvas>
+
+      <header class="strip">
+        <div class="bl">RAY AZUL STUDIO &times; MHM</div>
+        <div class="caps hide-sm">3D PACKAGING PROOF STUDIO</div>
+        <nav class="strip-nav">
+          <a href="#about">OVERVIEW</a>
+          <a href="/login?next=%2Fstudio" id="nav-studio">3D STUDIO</a>
+          <a href="/login?next=%2Fdashboard" id="nav-proofs">PROOFS</a>
+          <a href="#spec">SPEC</a>
+          <span class="nav-login-rule" aria-hidden="true"></span>
+          <a class="nav-login" id="nav-login" href="/login?next=%2Fstudio" aria-label="Studio Login" title="Studio Login">
+            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+              <defs>
+                <radialGradient id="mhm-cd-face" cx="36%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#f4f5f7"/>
+                  <stop offset="38%" stop-color="#c8cacf"/>
+                  <stop offset="72%" stop-color="#8e9198"/>
+                  <stop offset="100%" stop-color="#5a5d64"/>
+                </radialGradient>
+                <linearGradient id="mhm-cd-brush" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+                  <stop offset="32%" stop-color="#ffffff" stop-opacity="0"/>
+                  <stop offset="58%" stop-color="#1a1a1c" stop-opacity="0.2"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.32"/>
+                </linearGradient>
+                <radialGradient id="mhm-cd-hub" cx="50%" cy="40%" r="65%">
+                  <stop offset="0%" stop-color="#3c3c40"/>
+                  <stop offset="100%" stop-color="#0b0b0d"/>
+                </radialGradient>
+              </defs>
+              <circle class="cd-active" cx="14" cy="14" r="13.55" fill="none" stroke="#f2f2f2" stroke-width="0.7"/>
+              <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-face)"/>
+              <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-brush)"/>
+              <g class="cd-spin" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="0.4">
+                <circle cx="14" cy="14" r="11.15"/>
+                <circle cx="14" cy="14" r="9.45"/>
+                <circle cx="14" cy="14" r="7.75"/>
+                <circle cx="14" cy="14" r="6.15"/>
+              </g>
+              <circle cx="14" cy="14" r="4.05" fill="url(#mhm-cd-hub)"/>
+              <g fill="none" stroke="#ececee" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="11.85" y="13.55" width="4.3" height="3.15" rx="0.45" fill="#d5d6da" stroke="none"/>
+                <path d="M12.55 13.55 v-1.15 a1.45 1.45 0 0 1 2.9 0 v1.15"/>
+              </g>
+            </svg>
+          </a>
+        </nav>
+      </header>
+
+      <div class="hero-mid">
+        <div class="caps hero-kicker">COLLABORATION &bull; RAY AZUL STUDIO &times; MENDED HEART MUSIC / 221 STREET</div>
+        <h1 class="hero-title">
+          <span>RAY AZUL</span>
+          <span class="hero-x">&times; MHM</span>
+        </h1>
+        <p class="hero-sub">
+          Interactive 3D packaging proofing for CD jewel cases, USB clamshells, greeting cards, brochures &amp; business cards. Scroll to assemble — or launch straight into the live studio.
+        </p>
       </div>
 
-      <div class="sidebar-scroll">
-        <!-- 1. Packaging Configuration -->
-        <div>
-          <div class="section-title">1. Template &amp; Product</div>
-          <div class="config-grid" id="config-grid">
-            <button class="config-btn" data-cfg="jewel-2">
-              <span class="c-title">2-Panel Jewel</span>
-              <span class="c-sub">Single insert + CD</span>
-            </button>
-            <button class="config-btn active" data-cfg="jewel-4">
-              <span class="c-title">4-Panel Jewel</span>
-              <span class="c-sub">Bifold booklet + CD</span>
-            </button>
-            <button class="config-btn" data-cfg="jewel-6">
-              <span class="c-title">6-Panel Roll</span>
-              <span class="c-sub">3-panel fold + CD</span>
-            </button>
-            <button class="config-btn" data-cfg="usb-case">
-              <span class="c-title">USB Case</span>
-              <span class="c-sub">Foam tray + USB drive</span>
-            </button>
-            <button class="config-btn" data-cfg="greeting-card">
-              <span class="c-title">5&quot;×7&quot; Card</span>
-              <span class="c-sub">Greeting + opt. CD</span>
-            </button>
-            <button class="config-btn" data-cfg="brochure">
-              <span class="c-title">8.5&quot;×11&quot; Tri-Fold</span>
-              <span class="c-sub">6-panel brochure</span>
-            </button>
-            <button class="config-btn" data-cfg="business-card" style="grid-column: span 2;">
-              <span class="c-title">2&quot;×3.5&quot; Business Card (Horizontal)</span>
-              <span class="c-sub">Double-sided front &amp; back print proof</span>
-            </button>
-          </div>
+      <a class="bar" id="launch-studio" href="/login?next=%2Fstudio">
+        <span class="arw">&nearr;</span>
+        <span>LAUNCH 3D PROOF STUDIO</span>
+        <span class="arw">&nearr;</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- ACT 2: OVERVIEW (Word-by-Word Lede + 5-Tier Format Strip + Counts)  -->
+  <!-- =================================================================== -->
+  <section class="lt" id="about">
+    <div class="strip strip-lt">
+      <div class="bl">01 / COLLABORATION</div>
+      <div class="caps">RAY AZUL STUDIO &times; MENDED HEART MUSIC</div>
+      <div class="caps hide-sm">PHYSICAL PRINT &rarr; REAL-TIME 3D</div>
+    </div>
+
+    <div class="lt-inner">
+      <p class="lede">
+        Built in collaboration between Ray Azul Studio and Mended Heart Music, this proofing engine transforms flat 600 DPI press plates, layered PSDs, and print PDFs into tactile 3D cases you can open, fold, spin, and send to clients in one click.
+      </p>
+
+      <div class="note-row rv">
+        <span class="note">DROP RAW PRESS TEMPLATES &bull; AUTO-TRIM 5/8&quot; BLEED</span>
+        <span class="rule ar"></span>
+        <span class="note">INSTANT CLOUDFLARE R2 CLIENT LINKS</span>
+      </div>
+
+      <div class="tierrow rv" id="tier-row">
+        <button class="tcell" type="button" data-jump-cfg="jewel-2">
+          <span class="caps">01</span>
+          <strong>2-PANEL</strong>
+          <small>Single Insert + CD</small>
+        </button>
+        <button class="tcell on" type="button" data-jump-cfg="jewel-4">
+          <span class="caps">02</span>
+          <strong>4-PANEL</strong>
+          <small>Bifold Booklet + CD</small>
+        </button>
+        <button class="tcell" type="button" data-jump-cfg="jewel-6">
+          <span class="caps">03</span>
+          <strong>6-PANEL</strong>
+          <small>Roll &amp; Z-Fold + CD</small>
+        </button>
+        <button class="tcell" type="button" data-jump-cfg="usb-case">
+          <span class="caps">04</span>
+          <strong>USB CASE</strong>
+          <small>Clamshell + Swivel</small>
+        </button>
+        <button class="tcell" type="button" data-jump-cfg="brochure">
+          <span class="caps">05</span>
+          <strong>PRINT</strong>
+          <small>Cards &amp; Tri-Fold</small>
+        </button>
+      </div>
+
+      <div class="cards rv">
+        <div class="card">
+          <span class="caps">PACKAGING TEMPLATES</span>
+          <b data-count="7" data-pad="2">00</b>
+          <p>2, 4 &amp; 6-panel jewel cases, USB clamshell, 5&times;7 card, tri-fold brochure &amp; business card.</p>
         </div>
-
-        <!-- 2. Project Details -->
-        <div>
-          <div class="section-title">2. Client Project Info</div>
-          <div class="field-row">
-            <label for="inp-brand">Studio Brand</label>
-            <select id="inp-brand">
-              <option value="MENDED HEART MUSIC">Mended Heart Music</option>
-              <option value="221 STREET">221 Street</option>
-              <option value="MENDED HEART MUSIC / 221 STREET">Mended Heart Music / 221 Street</option>
-            </select>
-          </div>
-          <div class="field-row">
-            <label for="inp-title">Project / Album Title</label>
-            <input id="inp-title" type="text" value="NEW CLIENT RELEASE" placeholder="e.g., Corto Circuito" />
-          </div>
-          <div class="field-row">
-            <label for="inp-artist">Artist / Client Name</label>
-            <input id="inp-artist" type="text" value="Artist Name" placeholder="e.g., The Atelier" />
-          </div>
+        <div class="card">
+          <span class="caps">PRINT PRECISION</span>
+          <b data-count="600" data-pad="3">000</b>
+          <p>Native PNG, JPG, WebP, layered Photoshop PSD &amp; multi-page PDF decoding in-browser.</p>
         </div>
+        <div class="card">
+          <span class="caps">CLIENT LINK RETENTION</span>
+          <b data-count="45" data-pad="2" data-suffix="D">00D</b>
+          <p>Hosted Cloudflare R2 approval links auto-expire cleanly after 45 days, plus offline HTML export.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
-        <!-- 3. Hardware Customizations -->
-        <div>
-          <div class="section-title">3. Hardware &amp; Studio</div>
+  <!-- =================================================================== -->
+  <!-- ACT 3: INTERACTIVE 3D PROOF STUDIO (Full Working Workbench)         -->
+  <!-- =================================================================== -->
+  <section class="try" id="studio">
+    <div class="try-head">
+      <canvas class="tex tex-studio" aria-hidden="true"></canvas>
+      <div class="strip">
+        <div class="bl">02 / LIVE WORKBENCH</div>
+        <div class="caps">RAY AZUL STUDIO &times; MHM 3D ENGINE</div>
+        <div class="caps hide-sm">DRAG TO ORBIT &bull; CTRL+SCROLL TO ZOOM</div>
+      </div>
 
-          <div id="jewel-custom-opts">
-            <div class="field-row">
-              <label>CD Tray Style</label>
-              <div class="pill-group" id="tray-pills">
-                <button class="pill active" data-tray="clear">Clear</button>
-                <button class="pill" data-tray="black">Black</button>
-                <button class="pill" data-tray="white">White</button>
+      <div class="stack2">
+        <div class="sl">INTERACTIVE</div>
+        <div class="sr">PROOF STUDIO</div>
+      </div>
+    </div>
+
+    <div class="studio-shell" id="studio-workbench">
+      <div id="app">
+        <!-- Left Studio Sidebar -->
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div class="brand-mark">
+              <span class="eyebrow" id="sidebar-brand">RAY AZUL &times; MENDED HEART MUSIC</span>
+              <h1>3D Proof Studio</h1>
+            </div>
+            <div class="studio-auth-row">
+              <a class="studio-auth-link" href="/dashboard" aria-label="Proofs Dashboard" title="Proofs Dashboard">
+                <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="mhm-case-face" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#f4f5f7"/>
+                      <stop offset="46%" stop-color="#b9bcc3"/>
+                      <stop offset="100%" stop-color="#6a6d74"/>
+                    </linearGradient>
+                    <linearGradient id="mhm-case-brush" x1="0" y1="1" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+                      <stop offset="42%" stop-color="#ffffff" stop-opacity="0"/>
+                      <stop offset="100%" stop-color="#111114" stop-opacity="0.22"/>
+                    </linearGradient>
+                    <linearGradient id="mhm-case-back" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#9a9da4"/>
+                      <stop offset="100%" stop-color="#4e5158"/>
+                    </linearGradient>
+                  </defs>
+                  <rect x="7.2" y="6.4" width="15.2" height="16.4" rx="1.4" fill="url(#mhm-case-back)"/>
+                  <rect x="5.2" y="4.6" width="15.6" height="16.8" rx="1.5" fill="url(#mhm-case-face)"/>
+                  <rect x="5.2" y="4.6" width="15.6" height="16.8" rx="1.5" fill="url(#mhm-case-brush)"/>
+                  <rect x="5.2" y="4.6" width="2.15" height="16.8" rx="1" fill="#3a3c42"/>
+                  <rect x="8.5" y="7.3" width="10.2" height="11.4" rx="0.6" fill="#121316" fill-opacity="0.55"/>
+                </svg>
+              </a>
+              <button type="button" class="studio-auth-link" id="btn-sign-out" aria-label="Sign Out" title="Sign Out">
+                <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="mhm-eject-rim" cx="36%" cy="30%" r="72%">
+                      <stop offset="0%" stop-color="#f4f5f7"/>
+                      <stop offset="40%" stop-color="#c8cacf"/>
+                      <stop offset="74%" stop-color="#8e9198"/>
+                      <stop offset="100%" stop-color="#5a5d64"/>
+                    </radialGradient>
+                    <linearGradient id="mhm-eject-brush" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.6"/>
+                      <stop offset="36%" stop-color="#ffffff" stop-opacity="0"/>
+                      <stop offset="100%" stop-color="#111114" stop-opacity="0.24"/>
+                    </linearGradient>
+                    <radialGradient id="mhm-eject-hub" cx="50%" cy="40%" r="65%">
+                      <stop offset="0%" stop-color="#3c3c40"/>
+                      <stop offset="100%" stop-color="#0b0b0d"/>
+                    </radialGradient>
+                  </defs>
+                  <circle cx="14" cy="14" r="12.7" fill="url(#mhm-eject-rim)"/>
+                  <circle cx="14" cy="14" r="12.7" fill="url(#mhm-eject-brush)"/>
+                  <circle cx="14" cy="14" r="9.1" fill="url(#mhm-eject-hub)"/>
+                  <path d="M9.4 12.15 h9.2 L14 7.7 z" fill="#ececee"/>
+                  <rect x="9.5" y="14.15" width="9" height="1.7" rx="0.35" fill="#ececee"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="sidebar-scroll" data-lenis-prevent>
+            <!-- 1. Packaging Configuration -->
+            <div>
+              <div class="section-title">1. Template &amp; Product</div>
+              <div class="config-grid" id="config-grid">
+                <button class="config-btn" data-cfg="jewel-2">
+                  <span class="c-title">2-Panel Jewel</span>
+                  <span class="c-sub">Single insert + CD</span>
+                </button>
+                <button class="config-btn active" data-cfg="jewel-4">
+                  <span class="c-title">4-Panel Jewel</span>
+                  <span class="c-sub">Bifold booklet + CD</span>
+                </button>
+                <button class="config-btn" data-cfg="jewel-6">
+                  <span class="c-title">6-Panel Roll</span>
+                  <span class="c-sub">3-panel fold + CD</span>
+                </button>
+                <button class="config-btn" data-cfg="usb-case">
+                  <span class="c-title">USB Case</span>
+                  <span class="c-sub">Foam tray + USB drive</span>
+                </button>
+                <button class="config-btn" data-cfg="greeting-card">
+                  <span class="c-title">5&quot;&times;7&quot; Card</span>
+                  <span class="c-sub">Greeting + opt. CD</span>
+                </button>
+                <button class="config-btn" data-cfg="brochure">
+                  <span class="c-title">8.5&quot;&times;11&quot; Tri-Fold</span>
+                  <span class="c-sub">6-panel brochure</span>
+                </button>
+                <button class="config-btn" data-cfg="business-card" style="grid-column: span 2;">
+                  <span class="c-title">2&quot;&times;3.5&quot; Business Card (Horizontal)</span>
+                  <span class="c-sub">Double-sided front &amp; back print proof</span>
+                </button>
               </div>
             </div>
-            <div class="field-row">
-              <label>Acrylic Case Finish</label>
-              <div class="pill-group" id="finish-pills">
-                <button class="pill active" data-finish="crystal">Crystal</button>
-                <button class="pill" data-finish="smoked">Smoked</button>
-                <button class="pill" data-finish="frosted">Frosted</button>
+
+            <!-- 2. Project Details -->
+            <div>
+              <div class="section-title">2. Client Project Info</div>
+              <div class="field-row">
+                <label for="inp-brand">Studio Brand</label>
+                <select id="inp-brand">
+                  <option value="RAY AZUL × MENDED HEART MUSIC">Ray Azul Studio &times; Mended Heart Music</option>
+                  <option value="MENDED HEART MUSIC">Mended Heart Music</option>
+                  <option value="221 STREET">221 Street</option>
+                  <option value="MENDED HEART MUSIC / 221 STREET">Mended Heart Music / 221 Street</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <label for="inp-title">Project / Album Title</label>
+                <input id="inp-title" type="text" value="NEW CLIENT RELEASE" placeholder="e.g., Corto Circuito" />
+              </div>
+              <div class="field-row">
+                <label for="inp-artist">Artist / Client Name</label>
+                <input id="inp-artist" type="text" value="Artist Name" placeholder="e.g., The Atelier" />
+              </div>
+            </div>
+
+            <!-- 3. Hardware Customizations -->
+            <div>
+              <div class="section-title">3. Hardware &amp; Studio</div>
+
+              <div id="jewel-custom-opts">
+                <div class="field-row">
+                  <label>CD Tray Style</label>
+                  <div class="pill-group" id="tray-pills">
+                    <button class="pill active" data-tray="clear">Clear</button>
+                    <button class="pill" data-tray="black">Black</button>
+                    <button class="pill" data-tray="white">White</button>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <label>Acrylic Case Finish</label>
+                  <div class="pill-group" id="finish-pills">
+                    <button class="pill active" data-finish="crystal">Crystal</button>
+                    <button class="pill" data-finish="smoked">Smoked</button>
+                    <button class="pill" data-finish="frosted">Frosted</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="usb-custom-opts" class="hidden">
+                <div class="field-row">
+                  <label>USB Drive Body Finish</label>
+                  <div class="pill-group" id="usb-pills">
+                    <button class="pill active" data-usb="matte-black">Black</button>
+                    <button class="pill" data-usb="silver">Silver</button>
+                    <button class="pill" data-usb="gold">Gold</button>
+                    <button class="pill" data-usb="navy">Navy</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="print-custom-opts" class="hidden">
+                <div class="field-row">
+                  <label>Paper Stock Finish</label>
+                  <div class="pill-group" id="paper-pills">
+                    <button class="pill active" data-paper="matte">Matte</button>
+                    <button class="pill" data-paper="satin">Satin</button>
+                    <button class="pill" data-paper="glossy">Glossy</button>
+                  </div>
+                </div>
+                <div class="field-row hidden" id="greeting-disc-opt">
+                  <label>Inside CD Disc Preview</label>
+                  <div class="pill-group" id="gdisc-pills">
+                    <button class="pill active" data-gdisc="yes">Include CD</button>
+                    <button class="pill" data-gdisc="no">Card Only</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-row hidden" id="foldstyle-opt">
+                <label>6-Panel Fold Style</label>
+                <div class="pill-group" id="foldstyle-pills">
+                  <button class="pill active" data-fstyle="roll">Roll Fold</button>
+                  <button class="pill" data-fstyle="zfold">Z-Fold (Accordion)</button>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <label>Studio Backdrop</label>
+                <div class="pill-group" id="bg-pills">
+                  <button class="pill active" data-bg="dark">Dark</button>
+                  <button class="pill" data-bg="warm">Warm</button>
+                  <button class="pill" data-bg="light">Light</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Artwork Uploads -->
+            <div>
+              <div class="section-title">4. Upload Graphics (PNG, JPG, PSD, PDF)</div>
+              <div class="field-row" style="margin-bottom:10px;">
+                <label>Auto-Trim 5/8&quot; Template Border &amp; Bleed (Excludes CD)</label>
+                <div class="pill-group" id="autotrim-pills">
+                  <button class="pill active" data-trim="on">Trim 5/8&quot; ON</button>
+                  <button class="pill" data-trim="off">Raw Art (OFF)</button>
+                </div>
+              </div>
+              <div id="spread-slicer-wrap"></div>
+              <div class="upload-list" id="upload-list"></div>
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <button class="btn-primary" id="btn-open-share">Share Proof with Client</button>
+            <button class="btn-secondary" id="btn-preview-client">Preview Client Mode</button>
+          </div>
+        </aside>
+
+        <!-- Right 3D Interactive Stage -->
+        <main class="stage-wrap">
+          <div id="canvas-wrap"></div>
+
+          <div class="stage-header">
+            <div class="eyebrow" id="stage-brand">RAY AZUL &times; MENDED HEART MUSIC &bull; 3D PROOF</div>
+            <h2 id="stage-title">NEW CLIENT RELEASE</h2>
+            <p id="stage-sub">Artist Name &bull; 4-Panel CD Jewel Case</p>
+          </div>
+
+          <div class="stage-top-right">
+            <button class="hud-btn" id="btn-zoom-out" title="Zoom Out">&minus;</button>
+            <button class="hud-btn" id="btn-zoom-in" title="Zoom In">+</button>
+            <button class="hud-btn" id="btn-toggle-adv" title="Live adjust &amp; fit artwork directly on the 3D case">Adv. Adjust</button>
+            <div class="hint-badge">Drag to rotate &bull; Scroll to zoom</div>
+            <button class="exit-client-btn" id="btn-exit-client">Back to Editor</button>
+          </div>
+
+          <!-- Floating Live 3D Advanced Panel Adjuster -->
+          <div class="adv-drawer hidden" id="adv-drawer" data-lenis-prevent>
+            <div class="adv-head">
+              <span>Live 3D Template Adjust</span>
+              <button class="slot-reset" id="btn-adv-close" title="Close">&times;</button>
+            </div>
+            <div class="field-row" style="margin-bottom:10px;">
+              <label for="adv-slot-select">Select Panel to Adjust</label>
+              <select id="adv-slot-select"></select>
+            </div>
+            <div class="adv-body" id="adv-sliders-wrap">
+              <div class="crop-slider-row">
+                <label>Zoom <span id="adv-zoom-v">100%</span></label>
+                <input id="adv-zoom" type="range" min="50" max="260" step="1" value="100" />
+              </div>
+              <div class="crop-slider-row">
+                <label>Position X <span id="adv-x-v">0%</span></label>
+                <input id="adv-x" type="range" min="-45" max="45" step="0.25" value="0" />
+              </div>
+              <div class="crop-slider-row">
+                <label>Position Y <span id="adv-y-v">0%</span></label>
+                <input id="adv-y" type="range" min="-45" max="45" step="0.25" value="0" />
+              </div>
+              <div class="adv-nudge-row">
+                <button class="hud-btn" id="adv-nudge-l" title="Nudge Left">&larr;</button>
+                <button class="hud-btn" id="adv-nudge-u" title="Nudge Up">&uarr;</button>
+                <button class="hud-btn" id="adv-nudge-d" title="Nudge Down">&darr;</button>
+                <button class="hud-btn" id="adv-nudge-r" title="Nudge Right">&rarr;</button>
+              </div>
+              <div class="crop-slider-row">
+                <label>Width Fit <span id="adv-sx-v">100%</span></label>
+                <input id="adv-sx" type="range" min="70" max="140" step="1" value="100" />
+              </div>
+              <div class="crop-slider-row">
+                <label>Height Fit <span id="adv-sy-v">100%</span></label>
+                <input id="adv-sy" type="range" min="70" max="140" step="1" value="100" />
+              </div>
+              <div class="crop-slider-row">
+                <label>Rotate <span id="adv-rot-v">0°</span></label>
+                <input id="adv-rot" type="range" min="-180" max="180" step="1" value="0" />
+              </div>
+              <div class="adv-footer">
+                <button class="hud-btn" id="adv-open-2d">2D Guide View</button>
+                <button class="hud-btn" id="adv-reset">Reset</button>
+              </div>
+            </div>
+            <div class="adv-empty hidden" id="adv-empty-msg">
+              Upload an image to this slot first to adjust its live crop &amp; alignment.
+            </div>
+          </div>
+
+          <div class="hud-bottom">
+            <button class="hud-btn active" id="btn-mode-case">Jewel Case</button>
+            <button class="hud-btn" id="btn-mode-booklet">Booklet</button>
+            <div class="divider" id="mode-divider"></div>
+
+            <div id="case-controls" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <button class="hud-btn" id="btn-front">Front</button>
+              <button class="hud-btn" id="btn-back">Back</button>
+              <button class="hud-btn" id="btn-spine-l">Left Spine</button>
+              <button class="hud-btn" id="btn-spine-r">Right Spine</button>
+              <div class="divider"></div>
+              <button class="hud-btn" id="btn-lid">Open Lid</button>
+              <button class="hud-btn" id="btn-lift">Lift CD</button>
+              <button class="hud-btn" id="btn-hide-media">Hide CD</button>
+              <button class="hud-btn" id="btn-spin">Spin CD</button>
+            </div>
+
+            <div id="booklet-controls" class="hidden" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+              <button class="hud-btn" id="btn-bk-out">Outside</button>
+              <button class="hud-btn" id="btn-bk-in">Inside</button>
+              <div class="slider-wrap">
+                <span>Folded</span>
+                <input id="fold-slider" type="range" min="0" max="100" value="100" />
+                <span id="fold-pct">Flat</span>
               </div>
             </div>
           </div>
+        </main>
+      </div>
+    </div>
+  </section>
 
-          <div id="usb-custom-opts" class="hidden">
-            <div class="field-row">
-              <label>USB Drive Body Finish</label>
-              <div class="pill-group" id="usb-pills">
-                <button class="pill active" data-usb="matte-black">Black</button>
-                <button class="pill" data-usb="silver">Silver</button>
-                <button class="pill" data-usb="gold">Gold</button>
-                <button class="pill" data-usb="navy">Navy</button>
-              </div>
-            </div>
-          </div>
+  <!-- =================================================================== -->
+  <!-- ACT 4: SPECIFICATION SHEET + CROP-MARK GLYPHBOX (Neon Accent)       -->
+  <!-- =================================================================== -->
+  <section class="st" id="spec">
+    <div class="st-pin">
+      <div class="strip strip-st">
+        <div class="bl">03 / SPECIFICATION</div>
+        <div class="caps">RAY AZUL STUDIO &times; MENDED HEART MUSIC</div>
+        <div class="caps hide-sm">PRODUCTION READY</div>
+      </div>
 
-          <div id="print-custom-opts" class="hidden">
-            <div class="field-row">
-              <label>Paper Stock Finish</label>
-              <div class="pill-group" id="paper-pills">
-                <button class="pill active" data-paper="matte">Matte</button>
-                <button class="pill" data-paper="satin">Satin</button>
-                <button class="pill" data-paper="glossy">Glossy</button>
-              </div>
+      <div class="sheet">
+        <div class="sheet-left">
+          <h2 class="spec-heading">BUILT FOR<br />PRINT &amp; PRESS</h2>
+          <dl class="spec-dl">
+            <div>
+              <dt>COLLABORATION</dt>
+              <dd>
+                <span>Ray Azul Studio &times; Mended Heart Music / 221 Street</span>
+                <button class="cp-btn" type="button" data-copy="Ray Azul Studio × Mended Heart Music / 221 Street">COPY</button>
+              </dd>
             </div>
-            <div class="field-row hidden" id="greeting-disc-opt">
-              <label>Inside CD Disc Preview</label>
-              <div class="pill-group" id="gdisc-pills">
-                <button class="pill active" data-gdisc="yes">Include CD</button>
-                <button class="pill" data-gdisc="no">Card Only</button>
-              </div>
+            <div>
+              <dt>LIVE ENDPOINT</dt>
+              <dd>
+                <span>https://mhm.rayazul.com</span>
+                <button class="cp-btn" type="button" data-copy="https://mhm.rayazul.com">COPY</button>
+              </dd>
             </div>
-          </div>
-
-          <div class="field-row hidden" id="foldstyle-opt">
-            <label>6-Panel Fold Style</label>
-            <div class="pill-group" id="foldstyle-pills">
-              <button class="pill active" data-fstyle="roll">Roll Fold</button>
-              <button class="pill" data-fstyle="zfold">Z-Fold (Accordion)</button>
+            <div>
+              <dt>INPUT FORMATS</dt>
+              <dd>
+                <span>PNG, JPG, WebP, SVG, Layered PSD, Print PDF</span>
+                <button class="cp-btn" type="button" data-copy="PNG, JPG, WebP, SVG, Layered PSD, Print PDF">COPY</button>
+              </dd>
             </div>
-          </div>
-
-          <div class="field-row">
-            <label>Studio Backdrop</label>
-            <div class="pill-group" id="bg-pills">
-              <button class="pill active" data-bg="dark">Dark</button>
-              <button class="pill" data-bg="warm">Warm</button>
-              <button class="pill" data-bg="light">Light</button>
+            <div>
+              <dt>AUTO-TRIM</dt>
+              <dd>
+                <span>5/8&quot; MHM Template Border &amp; Bleed Strip (Excl. CD)</span>
+                <button class="cp-btn" type="button" data-copy='5/8" MHM Template Border & Bleed Strip'>COPY</button>
+              </dd>
             </div>
-          </div>
+            <div>
+              <dt>FOLD GEOMETRY</dt>
+              <dd>
+                <span>Right-Anchored Roll Fold &amp; Z-Fold Accordion</span>
+                <button class="cp-btn" type="button" data-copy="Right-Anchored Roll Fold & Z-Fold Accordion">COPY</button>
+              </dd>
+            </div>
+            <div>
+              <dt>CLOUD SHARE</dt>
+              <dd>
+                <span>Cloudflare R2 Instant Links &bull; 45-Day Auto-Expiry</span>
+                <button class="cp-btn" type="button" data-copy="Cloudflare R2 Instant Links • 45-Day Auto-Expiry">COPY</button>
+              </dd>
+            </div>
+          </dl>
         </div>
 
-        <!-- 4. Artwork Uploads -->
-        <div>
-          <div class="section-title">4. Upload Graphics (PNG, JPG, PSD, PDF)</div>
-          <div class="field-row" style="margin-bottom:10px;">
-            <label>Auto-Trim 5/8&quot; Template Border &amp; Bleed (Excludes CD)</label>
-            <div class="pill-group" id="autotrim-pills">
-              <button class="pill active" data-trim="on">Trim 5/8&quot; ON</button>
-              <button class="pill" data-trim="off">Raw Art (OFF)</button>
-            </div>
-          </div>
-          <div id="spread-slicer-wrap"></div>
-          <div class="upload-list" id="upload-list"></div>
+        <div class="glyphbox" id="glyph-box">
+          <span class="cm ctl" aria-hidden="true"></span>
+          <span class="cm ctr" aria-hidden="true"></span>
+          <span class="cm cbl" aria-hidden="true"></span>
+          <span class="cm cbr" aria-hidden="true"></span>
+          <div class="glyph-mark">R&times;M</div>
+          <div class="glyph-meta caps">RAY AZUL STUDIO &times; MHM &bull; 3D PROOF ENGINE</div>
         </div>
       </div>
 
-      <div class="sidebar-footer">
-        <button class="btn-primary" id="btn-open-share">Share Proof with Client</button>
-        <button class="btn-secondary" id="btn-preview-client">Preview Client Mode</button>
-      </div>
-    </aside>
-
-    <!-- Right 3D Interactive Stage -->
-    <main class="stage-wrap">
-      <div id="canvas-wrap"></div>
-
-      <div class="stage-header">
-        <div class="eyebrow" id="stage-brand">MENDED HEART MUSIC &bull; 3D PROOF</div>
-        <h2 id="stage-title">NEW CLIENT RELEASE</h2>
-        <p id="stage-sub">Artist Name &bull; 4-Panel CD Jewel Case</p>
-      </div>
-
-      <div class="stage-top-right">
-        <button class="hud-btn" id="btn-toggle-adv" title="Live adjust & fit artwork directly on the 3D case">Adv. Adjust</button>
-        <div class="hint-badge">Drag to rotate &bull; Scroll to zoom</div>
-        <button class="exit-client-btn" id="btn-exit-client">Back to Editor</button>
-      </div>
-
-      <!-- Floating Live 3D Advanced Panel Adjuster -->
-      <div class="adv-drawer hidden" id="adv-drawer">
-        <div class="adv-head">
-          <span>Live 3D Template Adjust</span>
-          <button class="slot-reset" id="btn-adv-close" title="Close">&times;</button>
-        </div>
-        <div class="field-row" style="margin-bottom:10px;">
-          <label for="adv-slot-select">Select Panel to Adjust</label>
-          <select id="adv-slot-select"></select>
-        </div>
-        <div class="adv-body" id="adv-sliders-wrap">
-          <div class="crop-slider-row">
-            <label>Zoom <span id="adv-zoom-v">100%</span></label>
-            <input id="adv-zoom" type="range" min="50" max="260" step="1" value="100" />
-          </div>
-          <div class="crop-slider-row">
-            <label>Position X <span id="adv-x-v">0%</span></label>
-            <input id="adv-x" type="range" min="-45" max="45" step="0.25" value="0" />
-          </div>
-          <div class="crop-slider-row">
-            <label>Position Y <span id="adv-y-v">0%</span></label>
-            <input id="adv-y" type="range" min="-45" max="45" step="0.25" value="0" />
-          </div>
-          <div class="adv-nudge-row">
-            <button class="hud-btn" id="adv-nudge-l" title="Nudge Left">&larr;</button>
-            <button class="hud-btn" id="adv-nudge-u" title="Nudge Up">&uarr;</button>
-            <button class="hud-btn" id="adv-nudge-d" title="Nudge Down">&darr;</button>
-            <button class="hud-btn" id="adv-nudge-r" title="Nudge Right">&rarr;</button>
-          </div>
-          <div class="crop-slider-row">
-            <label>Width Fit <span id="adv-sx-v">100%</span></label>
-            <input id="adv-sx" type="range" min="70" max="140" step="1" value="100" />
-          </div>
-          <div class="crop-slider-row">
-            <label>Height Fit <span id="adv-sy-v">100%</span></label>
-            <input id="adv-sy" type="range" min="70" max="140" step="1" value="100" />
-          </div>
-          <div class="crop-slider-row">
-            <label>Rotate <span id="adv-rot-v">0°</span></label>
-            <input id="adv-rot" type="range" min="-180" max="180" step="1" value="0" />
-          </div>
-          <div class="adv-footer">
-            <button class="hud-btn" id="adv-open-2d">2D Guide View</button>
-            <button class="hud-btn" id="adv-reset">Reset</button>
-          </div>
-        </div>
-        <div class="adv-empty hidden" id="adv-empty-msg">
-          Upload an image to this slot first to adjust its live crop &amp; alignment.
-        </div>
-      </div>
-
-      <div class="hud-bottom">
-        <button class="hud-btn active" id="btn-mode-case">Jewel Case</button>
-        <button class="hud-btn" id="btn-mode-booklet">Booklet</button>
-        <div class="divider" id="mode-divider"></div>
-
-        <div id="case-controls" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-          <button class="hud-btn" id="btn-front">Front</button>
-          <button class="hud-btn" id="btn-back">Back</button>
-          <button class="hud-btn" id="btn-spine-l">Left Spine</button>
-          <button class="hud-btn" id="btn-spine-r">Right Spine</button>
-          <div class="divider"></div>
-          <button class="hud-btn" id="btn-lid">Open Lid</button>
-          <button class="hud-btn" id="btn-lift">Lift CD</button>
-          <button class="hud-btn" id="btn-hide-media">Hide CD</button>
-          <button class="hud-btn" id="btn-spin">Spin CD</button>
-        </div>
-
-        <div id="booklet-controls" class="hidden" style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
-          <button class="hud-btn" id="btn-bk-out">Outside</button>
-          <button class="hud-btn" id="btn-bk-in">Inside</button>
-          <div class="slider-wrap">
-            <span>Folded</span>
-            <input id="fold-slider" type="range" min="0" max="100" value="100" />
-            <span id="fold-pct">Flat</span>
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
+      <footer class="collab-footer">
+        <div class="bl">RAY AZUL STUDIO &times; MENDED HEART MUSIC</div>
+        <div class="caps">221 STREET &bull; INTERACTIVE 3D PACKAGING</div>
+        <a class="caps" href="#top">&uarr; BACK TO TOP</a>
+      </footer>
+    </div>
+  </section>
 
   <!-- Share with Client Modal -->
-  <div class="modal-backdrop hidden" id="share-modal">
+  <div class="modal-backdrop hidden" id="share-modal" data-lenis-prevent>
     <div class="modal">
       <h3>Share 3D Proof with Client</h3>
       <p>Export a clean, branded proof for client approval—no login or editor clutter.</p>
@@ -311,7 +625,7 @@
   </div>
 
   <!-- Advanced Image Crop & Alignment Modal -->
-  <div class="modal-backdrop hidden" id="crop-modal">
+  <div class="modal-backdrop hidden" id="crop-modal" data-lenis-prevent>
     <div class="modal crop-modal">
       <div class="crop-header">
         <div>
@@ -366,6 +680,52 @@
   >
     <img src="/rayazul-icon.svg" alt="rayazul.com" />
   </a>
+
+  <section class="gate-screen" id="login-screen" aria-labelledby="login-title">
+    <div class="gate-card">
+      <p class="caps">Ray Azul Studio &times; Mended Heart Music</p>
+      <h1 id="login-title">Studio</h1>
+      <p class="gate-sub" id="login-sub">Sign in to open the 3D proof studio and saved client links.</p>
+      <form id="login-form">
+        <label for="login-email">Email</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" required maxlength="254" />
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" />
+        <button class="btn-primary" type="submit">Sign in</button>
+        <button class="gate-text" type="button" id="login-forgot">Forgot password</button>
+      </form>
+      <form id="reset-form" class="hidden">
+        <label for="reset-email">Email</label>
+        <input id="reset-email" name="email" type="email" autocomplete="username" required maxlength="254" />
+        <button class="btn-primary" type="submit">Send reset link</button>
+        <button class="gate-text" type="button" id="login-back">Back to sign in</button>
+      </form>
+      <form id="new-password-form" class="hidden">
+        <label for="new-password">New password</label>
+        <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" />
+        <button class="btn-primary" type="submit">Update password</button>
+      </form>
+      <p class="gate-alert hidden" id="login-alert" role="alert"></p>
+    </div>
+  </section>
+
+  <section class="gate-screen" id="dashboard-screen" aria-labelledby="dash-title">
+    <div class="gate-wrap">
+      <header class="dash-head">
+        <div>
+          <p class="caps">Ray Azul Studio &times; Mended Heart Music</p>
+          <h1 id="dash-title">Saved Proofs</h1>
+          <p class="gate-sub" id="dash-user">Checking session…</p>
+        </div>
+        <div class="dash-nav">
+          <a href="/dashboard" aria-current="page">Proofs</a>
+          <a href="/studio">3D Studio</a>
+          <button type="button" class="btn-secondary" id="dash-sign-out">Sign out</button>
+        </div>
+      </header>
+      <div id="dashboard-root"></div>
+    </div>
+  </section>
 
   <script type="module" src="/src/main.js"></script>
 </body>

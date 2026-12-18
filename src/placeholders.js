@@ -7,12 +7,12 @@
 export function makePanelPlaceholder({
   label = 'PANEL',
   subtitle = 'Upload Artwork',
-  bg1 = '#171c26',
-  bg2 = '#0f131a',
-  accent = '#E6D3A3',
+  bg1 = '#17171a',
+  bg2 = '#0c0c0e',
+  accent = '#f1f1ee',
   width = 800,
   height = 800,
-  brand = 'MENDED HEART MUSIC',
+  brand = 'RAY AZUL × MENDED HEART MUSIC',
   isSpine = false,
   spineDir = 'ccw', // 'ccw' | 'cw'
   isDisc = false,
@@ -35,13 +35,13 @@ export function makePanelPlaceholder({
     const cx = width / 2;
     const cy = height / 2;
     const rMax = Math.min(width, height) * 0.48;
-    ctx.strokeStyle = 'rgba(230,211,163,0.18)';
+    ctx.strokeStyle = 'rgba(241,241,238,0.18)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(cx, cy, rMax, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(230,211,163,0.10)';
+    ctx.strokeStyle = 'rgba(241,241,238,0.09)';
     ctx.lineWidth = 1.5;
     for (let r = rMax * 0.34; r < rMax * 0.92; r += 36) {
       ctx.beginPath();
@@ -50,7 +50,7 @@ export function makePanelPlaceholder({
     }
 
     // Center hub ring
-    ctx.fillStyle = '#0a0c10';
+    ctx.fillStyle = '#0a0a0c';
     ctx.beginPath();
     ctx.arc(cx, cy, rMax * 0.21, 0, Math.PI * 2);
     ctx.fill();
@@ -59,7 +59,7 @@ export function makePanelPlaceholder({
     ctx.textAlign = 'center';
     ctx.font = '700 44px system-ui, -apple-system, sans-serif';
     ctx.fillText(label, cx, cy - rMax * 0.48);
-    ctx.fillStyle = 'rgba(230,211,163,0.68)';
+    ctx.fillStyle = 'rgba(241,241,238,0.62)';
     ctx.font = '500 22px system-ui, -apple-system, sans-serif';
     ctx.fillText(subtitle, cx, cy + rMax * 0.56);
     ctx.font = '600 16px system-ui, -apple-system, sans-serif';
@@ -69,7 +69,7 @@ export function makePanelPlaceholder({
   }
 
   if (isUsb) {
-    ctx.strokeStyle = 'rgba(230,211,163,0.28)';
+    ctx.strokeStyle = 'rgba(241,241,238,0.24)';
     ctx.lineWidth = 4;
     ctx.strokeRect(18, 18, width - 36, height - 36);
     ctx.fillStyle = accent;
@@ -77,7 +77,7 @@ export function makePanelPlaceholder({
     ctx.textBaseline = 'middle';
     ctx.font = '700 42px system-ui, -apple-system, sans-serif';
     ctx.fillText(label, width / 2, height * 0.44);
-    ctx.fillStyle = 'rgba(230,211,163,0.65)';
+    ctx.fillStyle = 'rgba(241,241,238,0.62)';
     ctx.font = '500 22px system-ui, -apple-system, sans-serif';
     ctx.fillText(subtitle, width / 2, height * 0.62);
     return c.toDataURL('image/jpeg', 0.9);
@@ -97,13 +97,13 @@ export function makePanelPlaceholder({
   }
 
   // Subtle decorative architectural frame
-  ctx.strokeStyle = 'rgba(230,211,163,0.18)';
+  ctx.strokeStyle = 'rgba(241,241,238,0.14)';
   ctx.lineWidth = 3;
   ctx.strokeRect(42, 42, width - 84, height - 84);
 
-  // Subtle corner ticks
+  // Crisp monochrome corner registration marks
   const m = 28;
-  ctx.strokeStyle = 'rgba(230,211,163,0.38)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 2;
   for (const [x, y, dx, dy] of [
     [m, m, 24, 24],
@@ -125,7 +125,7 @@ export function makePanelPlaceholder({
   ctx.font = '700 54px system-ui, -apple-system, sans-serif';
   ctx.fillText(label, width / 2, height * 0.45);
 
-  ctx.fillStyle = 'rgba(230,211,163,0.72)';
+  ctx.fillStyle = 'rgba(241,241,238,0.64)';
   ctx.font = '500 26px system-ui, -apple-system, sans-serif';
   ctx.fillText(subtitle, width / 2, height * 0.54);
 

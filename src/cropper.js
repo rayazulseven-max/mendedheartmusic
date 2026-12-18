@@ -56,13 +56,57 @@ export function trimImageMargins(img, trimX, trimY) {
   return c;
 }
 
+/**
+ * Bleed-plate aspect is width/height = trimY/trimX (same 5/8" on every edge).
+ * Live-art aspect is that plate after the bleed is already gone.
+ * 4-panel: bleed 10.75/6 ≈ 1.792, live 9.5/4.75 = 2.
+ * 6-panel: bleed 9270/3600 ≈ 2.575, live 14.2/4.75 ≈ 2.989.
+ */
+export function spreadSheetAspects(trim) {
+  const bleed = trim.trimY / trim.trimX;
+  const live = bleed * (1 - 2 * trim.trimX) / (1 - 2 * trim.trimY);
+  return { bleed, live };
+}
+
+/** 'bleed' = full plate, trim once. 'live' = already trimmed, slice only. null = not this sheet. */
+export function classifySpreadSheet(img, trim) {
+  if (!img?.width || !img?.height || !trim?.trimX || !trim?.trimY) return null;
+  const { bleed, live } = spreadSheetAspects(trim);
+  const aspect = img.width / img.height;
+  const bleedErr = Math.abs(aspect / bleed - 1);
+  const liveErr = Math.abs(aspect / live - 1);
+  if (bleedErr <= 0.045 && bleedErr <= liveErr) return 'bleed';
+  if (liveErr <= 0.08 || bleedErr <= 0.08) return 'live';
+  return null;
+}
+
+/** Single-panel trim only when the file itself matches that panel's bleed plate. */
+export function matchesBleedPlate(img, trimX, trimY) {
+  if (!img?.width || !img?.height || !trimX || !trimY) return false;
+  const plate = trimY / trimX;
+  return Math.abs(img.width / img.height / plate - 1) <= 0.045;
+}
+
+/** One panel from an already-identified spread. trim is applied once, before the slice. */
+export function extractSpreadPanel(img, panelIndex, panelCount, trim) {
+  const src = trim ? trimImageMargins(img, trim.trimX, trim.trimY) : img;
+  const count = Math.max(1, panelCount);
+  const pw = src.width / count;
+  const ph = src.height;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(pw));
+  c.height = Math.max(1, Math.round(ph));
+  c.getContext('2d').drawImage(src, panelIndex * pw, 0, pw, ph, 0, 0, c.width, c.height);
+  return c;
+}
+
 export function defaultCropParams() {
   return { zoom: 1.0, scaleX: 1.0, scaleY: 1.0, panX: 0.0, panY: 0.0, rotate: 0, bg: '#101216' };
 }
 
 /**
  * Render a loaded HTMLImageElement into an exact target aspect-ratio canvas
- * using cover-crop base scaling + user pan/zoom/rotate transforms.
+ * using cover scale so zoom 1 fills the panel.
  * panX / panY are normalized relative to output width / height (-1..+1).
  */
 export function renderCroppedDataUrl(img, slotKey, params = defaultCropParams()) {
@@ -81,7 +125,7 @@ export function drawTransformedImage(ctx, img, outW, outH, params) {
   ctx.fillStyle = params.bg || '#101216';
   ctx.fillRect(0, 0, outW, outH);
 
-  // Base cover-crop scale so zoom=1.0 fills the target frame with zero stretching
+  // zoom 1 covers the panel. Pan, zoom, and scale still move the frame.
   const baseScale = Math.max(outW / img.width, outH / img.height);
   const scale = baseScale * (params.zoom || 1.0);
   const rad = ((params.rotate || 0) * Math.PI) / 180;
