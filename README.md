@@ -27,7 +27,7 @@ npm install
 npm run dev
 ```
 
-## Production Build (Vercel / Netlify / Cloudflare Pages / GitHub Pages)
+## Production Build
 
 ```bash
 npm run build
