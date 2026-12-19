@@ -188,7 +188,7 @@ function makeCollabDiscTexture(index) {
     { num: '02', title: '4-PANEL', sub: 'BIFOLD BOOKLET', accent: '#e4e4e7', bg: '#151518' },
     { num: '03', title: '6-PANEL', sub: 'ROLL & Z-FOLD', accent: '#ffffff', bg: '#0f0f11' },
     { num: '04', title: 'USB CASE', sub: 'CLAMSHELL', accent: '#d4d4d8', bg: '#141417' },
-    { num: '05', title: 'PRINT', sub: 'CARDS & TRI-FOLD', accent: '#ffffff', bg: '#121214' },
+    { num: '05', title: 'TRI-FOLD', sub: '8.5×11 BROCHURE', accent: '#ffffff', bg: '#121214' },
   ];
   const cfg = labels[index % labels.length];
   const size = 512;
@@ -644,7 +644,7 @@ export function initScrollChoreography() {
       if (!target) return;
       e.preventDefault();
       if (lenis) {
-        lenis.scrollTo(target, { duration: 1.15 });
+        lenis.scrollTo(target, { duration: 1.15, offset: -84 });
       } else {
         target.scrollIntoView({ behavior: 'smooth' });
       }

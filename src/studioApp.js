@@ -1,6 +1,6 @@
 import { authHeaders, loginUrl, signOut } from './auth.js';
 import { ProofStudioScene } from './scene.js';
-import { buildDefaultTextures } from './placeholders.js';
+import { buildDefaultTextures, withTrayBrandMark } from './placeholders.js';
 import { generateClientProofHtml, downloadTextFile, downloadDataUrl } from './exporter.js';
 import {
   SLOT_SPECS,
@@ -91,10 +91,10 @@ const SLOTS_BY_CONFIG = {
 };
 
 // --- App State ---
-const defaultTextures = buildDefaultTextures('RAY AZUL × MENDED HEART MUSIC');
+const defaultTextures = buildDefaultTextures('');
 const state = {
   config: 'jewel-4',
-  brand: 'RAY AZUL × MENDED HEART MUSIC',
+  brand: '',
   projectTitle: 'NEW CLIENT RELEASE',
   artistName: 'Artist Name',
   trayColor: 'clear',
@@ -116,6 +116,19 @@ const state = {
 const canvasWrap = document.getElementById('canvas-wrap');
 const studio = new ProofStudioScene(canvasWrap);
 studio.setAllTextures(state.textures);
+
+function presentTexture(slotKey, url) {
+  if (slotKey !== 'trayBack') {
+    studio.setTexture(slotKey, url);
+    return;
+  }
+  withTrayBrandMark(url).then((marked) => {
+    if (state.textures.trayBack !== url) return;
+    state.textures.trayBack = marked;
+    studio.setTexture('trayBack', marked);
+  });
+}
+presentTexture('trayBack', state.textures.trayBack);
 
 // --- Toast Helper ---
 let toastTimer = null;
@@ -197,7 +210,7 @@ async function applyUploadedFileToSlot(slotKey, file) {
   const croppedUrl = renderCroppedDataUrl(effSrc, slotKey, params);
   state.textures[slotKey] = croppedUrl;
   state.customUploaded[slotKey] = file.name;
-  studio.setTexture(slotKey, croppedUrl);
+  presentTexture(slotKey, croppedUrl);
 }
 
 // --- Smart Horizontal Spread Slicer (supports PNG/JPG/WebP/PSD/PDF + 5/8" auto-trim) ---
@@ -317,7 +330,7 @@ function renderUploadSlots() {
           const url = renderCroppedDataUrl(sliceImg, k, state.cropParams[k]);
           state.textures[k] = url;
           state.customUploaded[k] = file.name;
-          studio.setTexture(k, url);
+          presentTexture(k, url);
         }
         renderUploadSlots();
         populateAdvSlotSelect();
@@ -362,7 +375,7 @@ function renderUploadSlots() {
         const url = renderCroppedDataUrl(partImg, k, state.cropParams[k]);
         state.textures[k] = url;
         state.customUploaded[k] = file.name;
-        studio.setTexture(k, url);
+        presentTexture(k, url);
       }
       renderUploadSlots();
       populateAdvSlotSelect();
@@ -416,7 +429,7 @@ function renderUploadSlots() {
         delete state.cropParams[s.key];
         const freshDefaults = buildDefaultTextures(state.brand);
         state.textures[s.key] = freshDefaults[s.key];
-        studio.setTexture(s.key, state.textures[s.key]);
+        presentTexture(s.key, state.textures[s.key]);
         renderUploadSlots();
         populateAdvSlotSelect();
       };
@@ -449,8 +462,10 @@ function syncUI() {
   const isBiz = state.config === 'business-card';
   const isPrint = isGreeting || isBrochure || isBiz;
 
-  document.getElementById('sidebar-brand').textContent = state.brand;
-  document.getElementById('stage-brand').innerHTML = `${state.brand} &bull; 3D PROOF`;
+  document.getElementById('sidebar-brand').textContent = state.brand || '3D PROOF STUDIO';
+  document.getElementById('stage-brand').innerHTML = state.brand
+    ? `${state.brand} &bull; 3D PROOF`
+    : '3D PROOF';
   document.getElementById('stage-title').textContent = state.projectTitle || 'UNTITLED PROJECT';
   document.getElementById('stage-sub').innerHTML = `${state.artistName || 'Client'} &bull; ${CONFIG_LABELS[state.config]}`;
 
@@ -516,7 +531,7 @@ document.getElementById('inp-brand').onchange = (e) => {
   for (const k of Object.keys(fresh)) {
     if (!state.customUploaded[k]) {
       state.textures[k] = fresh[k];
-      studio.setTexture(k, fresh[k]);
+      presentTexture(k, fresh[k]);
     }
   }
   syncUI();
@@ -596,7 +611,7 @@ document.querySelectorAll('#autotrim-pills .pill').forEach((p) => {
       state.rawSources[k] = eff;
       const url = renderCroppedDataUrl(eff, k, state.cropParams[k] || defaultCropParams());
       state.textures[k] = url;
-      studio.setTexture(k, url);
+      presentTexture(k, url);
     }
     renderUploadSlots();
     showToast(state.autoTrimBorder ? 'Auto-Trim 5/8" border ON' : 'Auto-Trim OFF (raw artwork)');
@@ -918,7 +933,7 @@ document.getElementById('btn-crop-apply').onclick = () => {
   state.cropParams[key] = { ...draftCrop };
   const croppedUrl = renderCroppedDataUrl(state.rawSources[key], key, state.cropParams[key]);
   state.textures[key] = croppedUrl;
-  studio.setTexture(key, croppedUrl);
+  presentTexture(key, croppedUrl);
   renderUploadSlots();
   closeCropModal();
   syncAdvDrawerValues();
@@ -1008,7 +1023,7 @@ function applyAdvLive() {
   liveRenderTimer = setTimeout(() => {
     const url = renderCroppedDataUrl(img, key, p);
     state.textures[key] = url;
-    studio.setTexture(key, url);
+    presentTexture(key, url);
   }, 40);
 }
 
@@ -1071,8 +1086,10 @@ if (params.get('artist')) {
   document.getElementById('inp-artist').value = state.artistName;
 }
 if (params.get('brand')) {
-  state.brand = params.get('brand');
-  document.getElementById('inp-brand').value = state.brand;
+  if (params.get('brand')) {
+    state.brand = params.get('brand');
+    document.getElementById('inp-brand').value = state.brand;
+  }
 }
 const btnZoomIn = document.getElementById('btn-zoom-in');
 const btnZoomOut = document.getElementById('btn-zoom-out');

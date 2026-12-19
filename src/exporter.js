@@ -7,7 +7,7 @@
 export function generateClientProofHtml(state) {
   const safeTitle = (state.projectTitle || 'Untitled Project').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const safeArtist = (state.artistName || 'Client Proof').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const safeBrand = (state.brand || 'MENDED HEART MUSIC').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const safeBrand = (state.brand || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const payload = JSON.stringify({
     config: state.config,

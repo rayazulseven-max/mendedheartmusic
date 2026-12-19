@@ -141,6 +141,30 @@ body.bg-light #app { background: var(--bg-light); }
   padding: 16px clamp(16px, 3vw, 36px);
   border-bottom: 1px solid rgba(241, 241, 238, 0.14);
 }
+.site-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: rgba(10, 10, 11, 0.78);
+  backdrop-filter: blur(14px);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.site-bar.is-away {
+  transform: translateY(-110%);
+}
+html.route-studio .site-bar,
+html.route-login .site-bar,
+html.route-dashboard .site-bar {
+  display: none;
+}
+.hero .pin {
+  padding-top: 96px;
+}
+html {
+  scroll-padding-top: 84px;
+}
 .strip-nav {
   display: flex;
   align-items: center;
@@ -1272,11 +1296,42 @@ input[type="range"] { accent-color: var(--cream); width: 105px; cursor: pointer;
 }
 
 /* Back to rayazul.com Floating Button (Bottom-Right) */
-.rayazul-badge {
+.corner-marks {
   position: fixed;
   bottom: 20px;
   right: 20px;
   z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mhm-badge {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #0a0a0b;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  opacity: 0.9;
+  transition: transform 0.18s ease, opacity 0.18s ease, border-color 0.18s ease;
+}
+.mhm-badge img {
+  height: 30px;
+  width: auto;
+  display: block;
+}
+.mhm-badge:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+  border-color: var(--cream);
+}
+.rayazul-badge {
+  position: relative;
+  bottom: auto;
+  right: auto;
+  z-index: 1;
   width: 38px;
   height: 38px;
   border-radius: 10px;
@@ -1301,7 +1356,16 @@ input[type="range"] { accent-color: var(--cream); width: 105px; cursor: pointer;
 }
 
 @media (max-width: 960px) {
-  .tierrow { grid-template-columns: repeat(2, 1fr); }
+  .tierrow { grid-template-columns: repeat(6, 1fr); }
+  .tierrow .tcell { grid-column: span 2; }
+  .tierrow .tcell:nth-child(3) { border-right: none; }
+  .tierrow .tcell:nth-child(4),
+  .tierrow .tcell:nth-child(5) {
+    grid-column: span 3;
+    border-top: 1px solid rgba(13, 13, 13, 0.16);
+  }
+  .note { white-space: normal; }
+  .note-row { flex-wrap: wrap; align-items: flex-start; }
   .cards { grid-template-columns: 1fr; }
   .sheet { grid-template-columns: 1fr; }
   .glyphbox { min-height: 240px; }
@@ -1340,6 +1404,8 @@ html.route-studio .try-head,
 html.route-studio .st,
 html.route-studio .prog,
 html.route-studio .collab-scene,
+html.route-studio .corner-marks,
+html.route-dashboard .corner-marks,
 html.route-studio .rayazul-badge,
 html.route-dashboard .rayazul-badge {
   display: none !important;

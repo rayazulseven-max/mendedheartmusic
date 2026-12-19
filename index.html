@@ -34,6 +34,54 @@
   <!-- Fixed Transparent 3D Scroll Choreography Overlay -->
   <div class="collab-scene" id="collab-scene" aria-hidden="true"></div>
 
+  <header class="strip site-bar">
+    <div class="bl">RAY AZUL STUDIO &times; MHM</div>
+    <div class="caps hide-sm">3D PACKAGING PROOF STUDIO</div>
+    <nav class="strip-nav">
+      <a href="#about">OVERVIEW</a>
+      <a href="/login?next=%2Fstudio" id="nav-studio">3D STUDIO</a>
+      <a href="/login?next=%2Fdashboard" id="nav-proofs">PROOFS</a>
+      <a href="#spec">SPEC</a>
+      <span class="nav-login-rule" aria-hidden="true"></span>
+      <a class="nav-login" id="nav-login" href="/login?next=%2Fstudio" aria-label="Studio Login" title="Studio Login">
+        <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+          <defs>
+            <radialGradient id="mhm-cd-face" cx="36%" cy="30%" r="72%">
+              <stop offset="0%" stop-color="#f4f5f7"/>
+              <stop offset="38%" stop-color="#c8cacf"/>
+              <stop offset="72%" stop-color="#8e9198"/>
+              <stop offset="100%" stop-color="#5a5d64"/>
+            </radialGradient>
+            <linearGradient id="mhm-cd-brush" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+              <stop offset="32%" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="58%" stop-color="#1a1a1c" stop-opacity="0.2"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.32"/>
+            </linearGradient>
+            <radialGradient id="mhm-cd-hub" cx="50%" cy="40%" r="65%">
+              <stop offset="0%" stop-color="#3c3c40"/>
+              <stop offset="100%" stop-color="#0b0b0d"/>
+            </radialGradient>
+          </defs>
+          <circle class="cd-active" cx="14" cy="14" r="13.55" fill="none" stroke="#f2f2f2" stroke-width="0.7"/>
+          <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-face)"/>
+          <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-brush)"/>
+          <g class="cd-spin" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="0.4">
+            <circle cx="14" cy="14" r="11.15"/>
+            <circle cx="14" cy="14" r="9.45"/>
+            <circle cx="14" cy="14" r="7.75"/>
+            <circle cx="14" cy="14" r="6.15"/>
+          </g>
+          <circle cx="14" cy="14" r="4.05" fill="url(#mhm-cd-hub)"/>
+          <g fill="none" stroke="#ececee" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="11.85" y="13.55" width="4.3" height="3.15" rx="0.45" fill="#d5d6da" stroke="none"/>
+            <path d="M12.55 13.55 v-1.15 a1.45 1.45 0 0 1 2.9 0 v1.15"/>
+          </g>
+        </svg>
+      </a>
+    </nav>
+  </header>
+
   <!-- =================================================================== -->
   <!-- ACT 1: HERO (Pinned Scroll Stage + Interactive Particle Text + 3D)  -->
   <!-- =================================================================== -->
@@ -41,62 +89,14 @@
     <div class="pin">
       <canvas class="tex" aria-hidden="true"></canvas>
 
-      <header class="strip">
-        <div class="bl">RAY AZUL STUDIO &times; MHM</div>
-        <div class="caps hide-sm">3D PACKAGING PROOF STUDIO</div>
-        <nav class="strip-nav">
-          <a href="#about">OVERVIEW</a>
-          <a href="/login?next=%2Fstudio" id="nav-studio">3D STUDIO</a>
-          <a href="/login?next=%2Fdashboard" id="nav-proofs">PROOFS</a>
-          <a href="#spec">SPEC</a>
-          <span class="nav-login-rule" aria-hidden="true"></span>
-          <a class="nav-login" id="nav-login" href="/login?next=%2Fstudio" aria-label="Studio Login" title="Studio Login">
-            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-              <defs>
-                <radialGradient id="mhm-cd-face" cx="36%" cy="30%" r="72%">
-                  <stop offset="0%" stop-color="#f4f5f7"/>
-                  <stop offset="38%" stop-color="#c8cacf"/>
-                  <stop offset="72%" stop-color="#8e9198"/>
-                  <stop offset="100%" stop-color="#5a5d64"/>
-                </radialGradient>
-                <linearGradient id="mhm-cd-brush" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
-                  <stop offset="32%" stop-color="#ffffff" stop-opacity="0"/>
-                  <stop offset="58%" stop-color="#1a1a1c" stop-opacity="0.2"/>
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.32"/>
-                </linearGradient>
-                <radialGradient id="mhm-cd-hub" cx="50%" cy="40%" r="65%">
-                  <stop offset="0%" stop-color="#3c3c40"/>
-                  <stop offset="100%" stop-color="#0b0b0d"/>
-                </radialGradient>
-              </defs>
-              <circle class="cd-active" cx="14" cy="14" r="13.55" fill="none" stroke="#f2f2f2" stroke-width="0.7"/>
-              <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-face)"/>
-              <circle cx="14" cy="14" r="12.7" fill="url(#mhm-cd-brush)"/>
-              <g class="cd-spin" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="0.4">
-                <circle cx="14" cy="14" r="11.15"/>
-                <circle cx="14" cy="14" r="9.45"/>
-                <circle cx="14" cy="14" r="7.75"/>
-                <circle cx="14" cy="14" r="6.15"/>
-              </g>
-              <circle cx="14" cy="14" r="4.05" fill="url(#mhm-cd-hub)"/>
-              <g fill="none" stroke="#ececee" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="11.85" y="13.55" width="4.3" height="3.15" rx="0.45" fill="#d5d6da" stroke="none"/>
-                <path d="M12.55 13.55 v-1.15 a1.45 1.45 0 0 1 2.9 0 v1.15"/>
-              </g>
-            </svg>
-          </a>
-        </nav>
-      </header>
-
       <div class="hero-mid">
-        <div class="caps hero-kicker">COLLABORATION &bull; RAY AZUL STUDIO &times; MENDED HEART MUSIC / 221 STREET</div>
+        <div class="caps hero-kicker">221 STREET</div>
         <h1 class="hero-title">
           <span>RAY AZUL</span>
           <span class="hero-x">&times; MHM</span>
         </h1>
         <p class="hero-sub">
-          Interactive 3D packaging proofing for CD jewel cases, USB clamshells, greeting cards, brochures &amp; business cards. Scroll to assemble — or launch straight into the live studio.
+          CD jewel cases, USB clamshells, greeting cards, brochures, and business cards. Drop a press file and open it in 3D.
         </p>
       </div>
 
@@ -152,8 +152,8 @@
         </button>
         <button class="tcell" type="button" data-jump-cfg="brochure">
           <span class="caps">05</span>
-          <strong>PRINT</strong>
-          <small>Cards &amp; Tri-Fold</small>
+          <strong>TRI-FOLD</strong>
+          <small>8.5&quot;&times;11&quot; Brochure</small>
         </button>
       </div>
 
@@ -301,6 +301,7 @@
               <div class="field-row">
                 <label for="inp-brand">Studio Brand</label>
                 <select id="inp-brand">
+                  <option value="" selected>None</option>
                   <option value="RAY AZUL × MENDED HEART MUSIC">Ray Azul Studio &times; Mended Heart Music</option>
                   <option value="MENDED HEART MUSIC">Mended Heart Music</option>
                   <option value="221 STREET">221 Street</option>
@@ -665,15 +666,26 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <!-- Back to rayazul.com Floating Button -->
-  <a
-    class="rayazul-badge"
-    href="https://rayazul.com"
-    title="Back to rayazul.com"
-    aria-label="Back to rayazul.com"
-  >
-    <img src="/rayazul-icon.svg" alt="rayazul.com" />
-  </a>
+  <div class="corner-marks">
+    <a
+      class="mhm-badge"
+      href="https://mendedheartmusic.com/"
+      target="_blank"
+      rel="noopener"
+      title="Mended Heart Music"
+      aria-label="Mended Heart Music"
+    >
+      <img src="/mhm-logo.png" alt="Mended Heart Music" />
+    </a>
+    <a
+      class="rayazul-badge"
+      href="https://rayazul.com"
+      title="Back to rayazul.com"
+      aria-label="Back to rayazul.com"
+    >
+      <img src="/rayazul-icon.svg" alt="rayazul.com" />
+    </a>
+  </div>
 
   <section class="gate-screen" id="login-screen" aria-labelledby="login-title">
     <div class="gate-card">

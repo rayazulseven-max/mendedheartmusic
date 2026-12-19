@@ -136,6 +136,58 @@ export function makePanelPlaceholder({
   return c.toDataURL('image/jpeg', 0.88);
 }
 
+/**
+ * Stamp Kenny's logo on the default back tray.
+ * Drawn on the image's bottom-left, which is the bottom-left of the back tray.
+ */
+export function withTrayBrandMark(dataUrl, logoUrl = '/mhm-logo.png') {
+  return new Promise((resolve) => {
+    const base = new Image();
+    const logo = new Image();
+    let ready = 0;
+    const finish = () => {
+      if (++ready < 2) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = base.naturalWidth || base.width;
+      canvas.height = base.naturalHeight || base.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
+
+      const scratch = document.createElement('canvas');
+      scratch.width = logo.naturalWidth || logo.width;
+      scratch.height = logo.naturalHeight || logo.height;
+      const sctx = scratch.getContext('2d');
+      sctx.drawImage(logo, 0, 0);
+      const pixels = sctx.getImageData(0, 0, scratch.width, scratch.height);
+      const data = pixels.data;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 22 && data[i + 1] < 22 && data[i + 2] < 22) data[i + 3] = 0;
+      }
+      sctx.putImageData(pixels, 0, 0);
+
+      const markH = canvas.height * 0.092;
+      const markW = markH * (scratch.width / scratch.height);
+      const marginX = canvas.width * 0.012;
+      const marginY = canvas.height * 0.012;
+      ctx.drawImage(
+        scratch,
+        marginX,
+        canvas.height - marginY - markH,
+        markW,
+        markH,
+      );
+      resolve(canvas.toDataURL('image/jpeg', 0.9));
+    };
+    const giveUp = () => resolve(dataUrl);
+    base.onload = finish;
+    logo.onload = finish;
+    base.onerror = giveUp;
+    logo.onerror = giveUp;
+    base.src = dataUrl;
+    logo.src = logoUrl;
+  });
+}
+
 export function buildDefaultTextures(brand = 'MENDED HEART MUSIC') {
   return {
     front: makePanelPlaceholder({

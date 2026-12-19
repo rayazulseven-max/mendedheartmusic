@@ -57,6 +57,32 @@ if (navLogin) {
 
 if (route === 'home') {
   initScrollChoreography();
+  const siteHeader = document.querySelector('.site-bar');
+  if (siteHeader) {
+    let lastY = window.scrollY;
+    let down = 0;
+    let up = 0;
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      lastY = y;
+      if (y < 72) {
+        down = 0;
+        up = 0;
+        siteHeader.classList.remove('is-away');
+        return;
+      }
+      if (dy > 0) {
+        up = 0;
+        down += dy;
+        if (down > 10) siteHeader.classList.add('is-away');
+      } else if (dy < 0) {
+        down = 0;
+        up += -dy;
+        if (up > 6) siteHeader.classList.remove('is-away');
+      }
+    }, { passive: true });
+  }
   document.querySelectorAll('[data-jump-cfg]').forEach((cell) => {
     cell.addEventListener('click', () => {
       const next = studioDest(cell.dataset.jumpCfg || '');
